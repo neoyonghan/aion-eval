@@ -404,7 +404,7 @@ function renderJudge(app){
 const voiceOn = () => store.get('aionVoice') !== 'off';
 function speakTeam(t){
   try { const ss = window.speechSynthesis; if (!ss || !voiceOn() || !t) return;
-    ss.cancel(); const u = new SpeechSynthesisUtterance(teamLabel(t)); u.lang = 'ko-KR'; u.rate = 1;
+    ss.cancel(); const u = new SpeechSynthesisUtterance('팀명, ' + teamLabel(t)); u.lang = 'ko-KR'; u.rate = 1;
     const v = ss.getVoices().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
     ss.speak(u); } catch(e){}
 }
