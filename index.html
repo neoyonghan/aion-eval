@@ -400,6 +400,15 @@ function renderJudge(app){
 }
 
 /* ================= 위원: 심사표 ================= */
+/* 화면 전환 시 팀명 음성 안내 (기기에 '켬/끔' 저장, 기본 켬) */
+const voiceOn = () => store.get('aionVoice') !== 'off';
+function speakTeam(t){
+  try { const ss = window.speechSynthesis; if (!ss || !voiceOn() || !t) return;
+    ss.cancel(); const u = new SpeechSynthesisUtterance(teamLabel(t)); u.lang = 'ko-KR'; u.rate = 1;
+    const v = ss.getVoices().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
+    ss.speak(u); } catch(e){}
+}
+try { window.speechSynthesis && speechSynthesis.getVoices(); } catch(e){}
 const draftKey = (jid,no) => 'aionDraft:' + jid + ':' + no;
 function openSheet(no){
   S.no = no; const s = scoreOf(S.judgeId, no);
@@ -413,7 +422,7 @@ function openSheet(no){
       S.draft.memo = String(x.memo||'').slice(0,500); S.restored = true; }
     else if (x) store.set(draftKey(S.judgeId,no), null);
   } catch(e){}
-  render(); scrollTo(0,0);
+  render(); scrollTo(0,0); speakTeam(S.teams[no]);
 }
 function dirty(){
   const d = S.draft; if (!d || !S.no) return false; const s = scoreOf(S.judgeId, S.no);
@@ -434,7 +443,7 @@ function renderSheet(app, j, t){
   const d = S.draft, prev = scoreOf(j.id, t.no), on1 = canStage(1), on2 = canStage(2);
   const links = String(t.links||'').split(/\s+/).filter(u => /^https:\/\//.test(u));
   app.innerHTML = `
-    <div class="row" style="margin-bottom:12px"><button class="btn ghost" id="back" type="button">← 팀 목록</button>
+    <div class="row" style="margin-bottom:12px"><button class="btn ghost" id="back" type="button">← 팀 목록</button>${'speechSynthesis' in window ? `<button class="btn ghost" id="voice" type="button" aria-pressed="${voiceOn()}" title="팀을 열 때 팀명을 소리로 읽어 줍니다">음성 안내 ${voiceOn()?'켬':'끔'}</button>` : ''}
       ${prev ? `<span class="chip ok">마지막 제출 ${esc(fmtTime(prev.updatedAt))}</span>` : ''}</div>
     ${S.restored && dirty() ? '<div class="banner info">제출하지 않고 나갔던 점수를 이 기기에서 불러왔습니다. 확인한 뒤 제출하세요.</div>' : ''}
     <form class="panel" id="sheet" autocomplete="off">
@@ -473,6 +482,9 @@ function renderSheet(app, j, t){
     if (el.id==='absent2'){ d.absent2 = el.checked; saveDraft(); return render(); }
     if (el.id==='confirm'){ d.confirm = el.checked; refresh(); } });
   form.addEventListener('submit', e => { e.preventDefault(); saveScore(j, t); });
+  if ($('#voice')) $('#voice').onclick = () => { const on = !voiceOn(); store.set('aionVoice', on ? null : 'off');
+    const b = $('#voice'); b.textContent = '음성 안내 ' + (on ? '켬' : '끔'); b.setAttribute('aria-pressed', on);
+    if (on) speakTeam(t); else try { speechSynthesis.cancel(); } catch(e){} };
   $('#back').onclick = () => { const b = $('#back');
     if (dirty() && !b.dataset.arm){ saveDraft(); b.dataset.arm='1'; b.textContent='제출하지 않고 나가기 (한 번 더)'; b.style.color='var(--warn)';
       toast('아직 제출하지 않았습니다. 작성 내용은 이 기기에 보관됩니다'); setTimeout(()=>{ if (b.isConnected){ delete b.dataset.arm; b.textContent='← 팀 목록'; b.style.color=''; } },5000); return; }
