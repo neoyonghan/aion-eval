@@ -119,13 +119,14 @@ td input[type=text]{min-width:130px;padding:6px 8px;font-size:14px}
 .teamlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-top:16px}
 .team{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:start;padding:12px 14px;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
 .team:hover{border-color:var(--accent)}
-.team .no{font-family:var(--mono);font-weight:600;font-size:13px;background:var(--sunk);border-radius:6px;padding:4px 7px;grid-row:span 3}
+.team .no{font-family:var(--mono);font-weight:700;font-size:15px;background:var(--sunk);border-radius:6px;padding:4px 7px;grid-row:span 3}
 .team .t1{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team .t2{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team .t3{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .sheet-head{padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;border-bottom:1px solid var(--line)}
 .sheet-head dt{color:var(--muted);font-size:13px} .sheet-head dd{margin:0;font-weight:600}
 .sheet-head a{color:var(--accent);word-break:break-all}
+.sheet-head .sno{font-size:15px;font-weight:700;color:var(--fg)}
 .stage{border-bottom:1px solid var(--line)}
 .stage-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center;padding:12px 18px;background:var(--s1bg);color:var(--s1);font-weight:700}
 .stage.st2 .stage-h{background:var(--s2bg);color:var(--s2)}
@@ -438,7 +439,7 @@ function renderSheet(app, j, t){
     ${S.restored && dirty() ? '<div class="banner info">제출하지 않고 나갔던 점수를 이 기기에서 불러왔습니다. 확인한 뒤 제출하세요.</div>' : ''}
     <form class="panel" id="sheet" autocomplete="off">
       <dl class="sheet-head">
-        <dt>순번</dt><dd class="num">${esc(t.no)}</dd>
+        <dt class="sno">순번</dt><dd class="num sno">${esc(t.no)}</dd>
         <dt>프로젝트명</dt><dd>${esc(t.work||'—')}</dd>
         <dt>팀명</dt><dd>${esc(teamLabel(t))}${t.field?` <span class="chip todo">${esc(t.field)}</span>`:''}</dd>
         <dt>대학 · 학과</dt><dd>${esc(t.univ||'')} · ${esc(t.dept||'')}</dd>
