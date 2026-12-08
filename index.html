@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI:ON 경진대회 평가시스템</title>
+<meta name="claude:search" content="AI 활용 경진대회의 온라인 심사 프로그램입니다. 심사위원이 성명과 전화번호로 로그인해 팀별로 6개 평가항목을 서면평가와 본선 발표평가 두 단계로 채점하고, 운영자는 평균 점수로 순위와 대상·금상·은상·동상·장려상을 자동 배정합니다. 심사표·결과 총괄표·상장을 PDF로 출력하고 엑셀로 내려받을 수 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* VOICE: 차분한 행정 심사 도구 · IDEA: 종이 심사표를 그대로 옮긴 채점 화면 · PICTURE: 팀 카드 목록과 심사표 자체
+   COLOUR: 남색 기반, 1단계(서면)=청록, 2단계(본선)=주황 · TYPE: Pretendard (제목 800·900), 숫자는 IBM Plex Mono · LAYOUT: 상단 탭 4개, 본문 1120px */
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --sunk:#E8ECF3; --line:#D3DAE6;
+  --fg:#141E33; --muted:#59657F; --navy:#141024; --accent:#5A2EE8; --accent-ink:#FFFFFF;
+  --s1:#5A2EE8; --s1bg:#ECE6FF; --s2:#C2410C; --s2bg:#FFE8DD;
+  --ok:#0B6E4F; --okbg:#DDF3EA; --warn:#9A4B00; --warnbg:#FDEBD5; --bad:#B42318; --badbg:#FDE4E1;
+  --font:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace; --r:10px; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1422; --surface:#151E30; --sunk:#1C2740; --line:#2A3752; --fg:#E6ECF7; --muted:#9AA8C2; --navy:#D9D2FF; --accent:#A994FF; --accent-ink:#0D1422;
+  --s1:#A994FF; --s1bg:#231A45; --s2:#FF9A6B; --s2bg:#3A1D10; --ok:#5BD1A4; --okbg:#123528; --warn:#F2BE5C; --warnbg:#3A2C10; --bad:#FF8A7E; --badbg:#3E1A17; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1422; --surface:#151E30; --sunk:#1C2740; --line:#2A3752; --fg:#E6ECF7; --muted:#9AA8C2; --navy:#D9D2FF; --accent:#A994FF; --accent-ink:#0D1422;
+  --s1:#A994FF; --s1bg:#231A45; --s2:#FF9A6B; --s2bg:#3A1D10; --ok:#5BD1A4; --okbg:#123528; --warn:#F2BE5C; --warnbg:#3A2C10; --bad:#FF8A7E; --badbg:#3E1A17; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+.web .cl-only{display:none!important}html:not(.web) .web-only{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.55;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{font-weight:900;font-size:18px;letter-spacing:-.02em;color:#fff;background:#111;border-radius:8px;padding:4px 10px;white-space:nowrap}
+.logo i{font-style:normal;color:#B5F000}
+.brand small{display:block;font-size:12px;color:var(--muted)}
+.brand b{font-size:16px;color:var(--navy);font-weight:800;letter-spacing:-.01em}
+nav.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+nav.tabs a{padding:8px 14px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}
+nav.tabs a[aria-current="page"]{background:var(--navy);color:var(--surface)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-block:24px 72px}
+h1{font-size:26px;margin:0 0 4px;text-wrap:balance;font-weight:900;letter-spacing:-.02em}
+h2{font-size:18px;margin:0;text-wrap:balance;font-weight:800;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 20px;max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.grow{flex:1 1 auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.section{padding:18px;display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+.block{display:flex;flex-direction:column;gap:10px;margin-bottom:28px}
+.btn{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:9px 16px;border-radius:8px;cursor:pointer;min-height:42px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)} .chip.todo{background:var(--sunk);color:var(--muted)}
+.chip.warn{background:var(--warnbg);color:var(--warn)} .chip.bad{background:var(--badbg);color:var(--bad)}
+.chip.s1{background:var(--s1bg);color:var(--s1)} .chip.s2{background:var(--s2bg);color:var(--s2)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.banner{padding:12px 16px;border-radius:var(--r);background:var(--warnbg);color:var(--warn);font-weight:600;margin-bottom:16px}
+.banner.info{background:var(--s1bg);color:var(--s1)}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.muted{color:var(--muted)} .small{font-size:13px}
+textarea,input[type=text],input[type=number],input[type=date],select{font:inherit;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:13px;color:var(--muted)}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.check input{width:18px;height:18px;margin-top:2px;flex:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:var(--surface);padding:10px 18px;border-radius:999px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--sunk);white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.top1 td{background:var(--okbg)}
+td input[type=text]{min-width:130px;padding:6px 8px;font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--muted);font-size:14px}
+.stats b{color:var(--fg)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="logo">AI<i>:</i>ON</span><div><small id="brandSub">명지전문대학 · 배화여자대학교 · 숭의여자대학교</small><b id="brandTitle">AI:ON 2026 경진대회 평가시스템</b></div></div>
+  <nav class="tabs" id="tabs" aria-label="화면">
+    <a href="#judge" data-view="judge">심사 입력</a>
+    <a href="#results" data-view="results" hidden>집계·수상</a>
+    <a href="#print" data-view="print" hidden>심사표·상장 출력</a>
+    <a href="#setup" data-view="setup" hidden>설정</a>
+  </nav>
+</div></header>
+
+<style>
+.hero{margin:0;border-radius:16px;overflow:hidden;background:#F6F4EE;box-shadow:0 6px 24px rgba(40,20,90,.14)}
+.hero img{display:block;width:100%;height:auto}
+.hero .hb{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:center;background:#111;color:#fff;padding:12px 20px;font-weight:700;font-size:15px}
+.hero .hb b{color:#B5F000}
+.intro{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:center;margin-bottom:24px}
+.intro .lead{margin-bottom:14px}
+@media (max-width:860px){.intro{grid-template-columns:1fr}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-bottom:24px}
+.step{padding:14px 16px;border-left:4px solid var(--s1)}
+.step.s2{border-left-color:var(--s2)}
+.step b{display:block;font-size:15px} .step span{color:var(--muted);font-size:13px}
+@media (max-width:600px){.hero{border-radius:10px}.hero .hb{font-size:13px;padding:10px 14px}}
+</style>
+<main class="wrap" id="app"><div class="empty">심사 명단을 불러오는 중입니다…</div></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<style>
+/* 팀 목록 · 심사표 */
+.progress{height:8px;border-radius:999px;background:var(--sunk);overflow:hidden;flex:1 1 140px;min-width:100px}
+.progress i{display:block;height:100%;background:var(--s1)} .progress.p2 i{background:var(--s2)}
+.teamlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-top:16px}
+.team{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:start;padding:12px 14px;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
+.team:hover{border-color:var(--accent)}
+.team .no{font-family:var(--mono);font-weight:600;font-size:13px;background:var(--sunk);border-radius:6px;padding:4px 7px;grid-row:span 3}
+.team .t1{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .t2{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .t3{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sheet-head{padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;border-bottom:1px solid var(--line)}
+.sheet-head dt{color:var(--muted);font-size:13px} .sheet-head dd{margin:0;font-weight:600}
+.sheet-head a{color:var(--accent);word-break:break-all}
+.stage{border-bottom:1px solid var(--line)}
+.stage-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center;padding:12px 18px;background:var(--s1bg);color:var(--s1);font-weight:700}
+.stage.st2 .stage-h{background:var(--s2bg);color:var(--s2)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item p{margin:0;font-weight:600} .item p small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.pick{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}
+.pick button{font:inherit;font-family:var(--mono);font-weight:600;min-width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;padding:0 6px;line-height:1.05}
+.pick button small{display:block;font-family:var(--font);font-size:10px;font-weight:500}
+.pick button[aria-pressed="true"]{background:var(--navy);color:var(--surface);border-color:var(--navy)}
+.pick input{width:72px;text-align:center;font-family:var(--mono);font-weight:600;height:44px}
+.pick .max{color:var(--muted);font-size:13px;white-space:nowrap}
+.memo{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.sheet-foot{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-radius:0 0 var(--r) var(--r)}
+.total{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.total b{font-family:var(--mono);font-size:28px;color:var(--navy)}
+@media (max-width:600px){.item{grid-template-columns:1fr}.pick{justify-content:flex-start}.sheet-head{grid-template-columns:1fr}}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
+<script>
+/* Supabase 연결 (publishable 키는 웹에 공개돼도 되는 키. 표는 보안 규칙으로 막혀 있음) */
+window.SB_CONFIG = { url: 'https://ubmwdclkexcglmckjxbh.supabase.co', anonKey: 'sb_publishable_ClvxXeMqHzmsurNz5s8GzA_9rKQoxzB' };
+</script>
+<script src="adapter.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+/* ================= 평가 기준 ================= */
+const CRIT = [
+  {k:'①', name:'문제 해결의 완성도·실용성', max:20, pt:'문제 해결 정도, 실제 사용자 관점의 실용성', stage:1},
+  {k:'②', name:'AI 활용의 고도화·창의성', max:20, pt:'1단계 대비 AI 활용의 고도화 정도, 창의성', stage:1},
+  {k:'③', name:'결과 구현 완성도', max:25, pt:'동작 여부, 시연 영상, 발표자료 완성도', stage:1},
+  {k:'④', name:'협업 과정·멘토링 반영도', max:10, pt:'역할 분담, 멘토링 반영 내용', stage:1},
+  {k:'⑤', name:'확장 가능성·사회적 파급력', max:10, pt:'대회 이후 발전·적용·확장 계획', stage:1},
+  {k:'⑥', name:'발표·시연 역량', max:15, pt:'본선 발표 구성력, 시연 완성도 (발표·질의응답 5분)', stage:2},
+];
+const S1 = CRIT.slice(0,5), S1MAX = 85, S2MAX = 15;
+const TIERS = [['매우우수',1],['우수',.9],['보통',.8],['미흡',.7],['매우미흡',.6]];
+const AWARDS = ['대상','금상','은상','동상','장려상'];
+const QUOTA_DEF = {대상:1, 금상:4, 은상:8, 동상:12, 장려상:15};
+const PRIZE_DEF = {대상:1100000, 금상:700000, 은상:500000, 동상:300000, 장려상:100000};
+const UNIVS = ['명지전문대학','배화여자대학교','숭의여자대학교'];
+const GAP_LIMIT = 15;
+/* 동점 처리: 평균 합계 → ③ 결과 구현 완성도 → ⑥ 발표·시연 역량 → ① 문제 해결 → ② AI 활용 */
+const TIE_ORDER = [2,5,0,1];
+
+const S = { db:null, user:null, downloads:null, canEdit:false, uid:null, config:null, teams:{}, scores:{}, bad:[],
+  loaded:{config:false,teams:false,scores:false}, view:'judge', judgeId:null, adminAs:null, no:null, draft:null, failed:false };
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); } catch(e){} } };
+let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2800); }
+const won = n => Number(n||0).toLocaleString('ko-KR') + '원';
+const fmt1 = v => v==null ? '–' : (Math.round(v*100)/100).toFixed(2);
+const sum = a => a.reduce((x,y)=>x+(Number(y)||0),0);
+const near = (a,b) => Math.abs(a-b) < 1e-9;
+function fmtTime(iso){ try { return new Date(iso).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(e){ return ''; } }
+function fmtStamp(iso){ try { const d=new Date(iso), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; } catch(e){ return ''; } }
+
+/* ================= 데이터 도우미 ================= */
+const C = () => S.config || {};
+const evTitle = () => C().title || 'AI:ON 2026 경진대회';
+const evYear = () => { const y = parseInt(C().year,10); return y>=2000&&y<=2100 ? y : 2026; };
+const evDate = () => /^\d{4}-\d{2}-\d{2}$/.test(C().awardDate||'') ? C().awardDate : evYear()+'-12-18';
+const dateKo = () => { const [y,m,d] = evDate().split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
+const issuer = () => C().issuer || '명지전문대학총장';
+const judges = () => Array.isArray(C().judges) ? C().judges : [];
+const judge = id => judges().find(j => j.id === id);
+const teams = () => Object.values(S.teams).sort((a,b)=>String(a.no).localeCompare(String(b.no)));
+const teamLabel = t => t.team || ('팀 ' + t.no);
+const members = t => Array.isArray(t.members) ? t.members.filter(m => m && m.name) : [];
+const memText = t => members(t).map(m => m.dept && m.dept !== t.dept ? `${m.name}(${m.dept})` : m.name).join(', ');
+const key = (jid,no) => jid + '__' + no;
+const scoreOf = (jid,no) => S.scores[key(jid,no)];
+const quota = () => AWARDS.reduce((o,a)=>(o[a] = Math.max(0, parseInt((C().quota||{})[a],10) || (C().quota ? 0 : QUOTA_DEF[a])), o), {});
+const prize = () => AWARDS.reduce((o,a)=>(o[a] = Math.max(0, parseInt((C().prize||{})[a],10) || (C().prize ? 0 : PRIZE_DEF[a])), o), {});
+const lock1 = () => !!C().lock1, open2 = () => !!C().open2, lock2 = () => !!C().lock2;
+const canStage = st => st===1 ? !lock1() : (open2() && !lock2());
+const s1ok = s => !!s && Array.isArray(s.s1) && s.s1.length===5 && s.s1.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=S1[i].max);
+const s2ok = s => !!s && (s.absent2 === true || (Number.isInteger(s.s2) && s.s2>=0 && s.s2<=S2MAX));
+const s2val = s => s2ok(s) ? (s.absent2 ? 0 : s.s2) : null;
+const fullOk = s => s1ok(s) && s2ok(s);
+const totalOf = s => (s1ok(s) ? sum(s.s1) : 0) + (s2ok(s) ? s2val(s) : 0);
+const itemsOf = s => [...(s1ok(s) ? s.s1 : [null,null,null,null,null]), s2val(s)];
+function stageLabel(){
+  if (lock2()) return '최종 마감';
+  if (open2()) return lock1() ? '2단계(본선) 평가 중' : '1·2단계 동시 입력 중';
+  return lock1() ? '1단계 마감 · 본선 대기' : '1단계(서면) 평가 중';
+}
+
+/* 저장소에서 읽은 점수는 형식을 다시 검사하고(문자·태그 등 제거), 위원에게 연결된 계정의 문서만 집계 */
+function cleanEntry(e){
+  if (!e || typeof e !== 'object') return null;
+  const okS1 = v => Array.isArray(v) && v.length===5 && v.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=S1[i].max);
+  const okS2 = v => Number.isInteger(v) && v>=0 && v<=S2MAX;
+  if (e.s1!=null && !okS1(e.s1)) return null; if (e.s2!=null && !okS2(e.s2)) return null;
+  const str = (v,n) => typeof v==='string' ? v.slice(0,n) : '';
+  return { no: str(e.no,4), s1: e.s1 ?? null, s2: e.s2 ?? null, absent2: e.absent2===true, memo: str(e.memo,500), s1At: str(e.s1At,40)||null, s2At: str(e.s2At,40)||null,
+    updatedAt: str(e.updatedAt,40)||null, via: e.via==='admin'?'admin':'judge', rev: str(e.rev,40)||null,
+    hist: (Array.isArray(e.hist)?e.hist:[]).slice(-10).map(h => ({s1: okS1(h&&h.s1)?h.s1:null, s2: okS2(h&&h.s2)?h.s2:null, absent2: !!(h&&h.absent2===true), memo: str(h&&h.memo,500), updatedAt: str(h&&h.updatedAt,40)||null, via: h&&h.via==='admin'?'admin':'judge'})) };
+}
+function buildScores(){
+  const m = {}, bad = [], claims = [];
+  Object.entries(S.raw||{}).forEach(([uid, v]) => {
+    const j = judges().find(x => x.uid && x.uid === uid);
+    if (!j || v.judgeId !== j.id){
+      const hasEntries = v.entries && typeof v.entries==='object' && Object.keys(v.entries).length;
+      if (v.claim && !hasEntries && judge(v.judgeId)) claims.push({uid, judgeId:v.judgeId, at: typeof v.claimAt==='string' ? v.claimAt : ''}); else bad.push('연결되지 않은 계정 문서'); return; }
+    Object.entries(v.entries && typeof v.entries==='object' ? v.entries : {}).forEach(([no, e]) => { const c = cleanEntry(e);
+      if (c && /^\d{1,3}$/.test(no)) m[key(j.id,no)] = {...c, no, judgeId:j.id}; else bad.push(j.name + ' ' + no); });
+  });
+  S.scores = m; S.bad = bad; S.claims = claims;
+}
+
+/* ================= 화면 전환 ================= */
+const VIEWS = ['judge','results','print','setup','pw'];
+function setView(){
+  const h = (location.hash||'#judge').slice(1);
+  S.view = VIEWS.includes(h) ? h : 'judge';
+  if (S.view!=='judge' && !S.canEdit) S.view = 'judge';
+  document.querySelectorAll('#tabs a').forEach(a => a.dataset.view===S.view ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  render();
+}
+window.addEventListener('hashchange', setView);
+function render(){
+  const app = $('#app');
+  if (S.config){ $('#brandTitle').textContent = evTitle() + ' 평가시스템'; }
+  if (S.failed){ app.innerHTML = window.SB ? '<div class="empty">심사 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요. 계속되면 운영본부에 문의하세요.</div>' : '<div class="empty">이 화면에서는 심사 저장소에 연결할 수 없습니다. 공유받은 claude.ai 계정으로 로그인한 뒤 다시 열어 주세요.</div>'; return; }
+  if (!(S.loaded.config && S.loaded.teams && S.loaded.scores)){ app.innerHTML = '<div class="empty">심사 명단과 점수를 불러오는 중입니다…</div>'; return; }
+  if (window.SB && S.canEdit && (SB.mustChange || S.view==='pw')) return renderPw(app);
+  if (S.view==='results') return keepSel(app, renderResults);
+  if (S.view==='print') return keepSel(app, renderPrint);
+  if (S.view==='setup') return renderSetup(app);
+  renderJudge(app);
+}
+/* 관리자 비밀번호 변경 (웹 버전) */
+function renderPw(app){
+  if ($('#pwForm')) return;
+  app.innerHTML = `<form class="panel section" id="pwForm" style="max-width:480px" autocomplete="on">
+    <h1>${SB.mustChange ? '임시 비밀번호를 바꿔 주세요' : '관리자 비밀번호 변경'}</h1>
+    <p class="lead" style="margin:0">${SB.mustChange ? '처음 로그인했습니다. 계속하려면 본인만 아는 새 비밀번호로 바꿔야 합니다.' : '새 비밀번호를 두 번 입력하세요.'} 영문·숫자·기호를 섞어 10자 이상.</p>
+    <input type="text" autocomplete="username" value="${esc(SB.email||'')}" hidden>
+    <div class="field"><label for="pw1">새 비밀번호</label><input type="password" id="pw1" autocomplete="new-password" style="font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)"></div>
+    <div class="field"><label for="pw2">새 비밀번호 확인</label><input type="password" id="pw2" autocomplete="new-password" style="font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)"></div>
+    <p id="pwMsg" role="alert" style="margin:0;color:var(--bad);font-size:14px;min-height:1.4em"></p>
+    <div class="row"><button class="btn primary" type="submit">비밀번호 바꾸기</button>${SB.mustChange ? '<a href="#" id="pwOut">로그아웃</a>' : '<a href="#setup">취소</a>'}</div></form>`;
+  $('#pwForm').addEventListener('submit', async e => { e.preventDefault(); const a = $('#pw1').value, b = $('#pw2').value, m = $('#pwMsg');
+    if (a.length < 10 || !/[A-Za-z]/.test(a) || !/[0-9]/.test(a)){ m.textContent = '영문과 숫자를 섞어 10자 이상으로 정하세요.'; return; }
+    if (a !== b){ m.textContent = '두 칸의 비밀번호가 다릅니다.'; return; }
+    m.textContent = '바꾸는 중…'; const r = await SB.changePassword(a); if (!r.ok){ m.textContent = r.error; return; }
+    toast('비밀번호를 바꿨습니다'); location.hash = '#setup'; render(); });
+  if ($('#pwOut')) $('#pwOut').onclick = e => { e.preventDefault(); SB.logout(); };
+}
+/* 실시간 갱신으로 다시 그려질 때 선택·입력값 유지 */
+function keepSel(app, fn){
+  const kept = {}; app.querySelectorAll('select[id],input[id]').forEach(el => kept[el.id] = el.type==='checkbox' ? el.checked : el.value);
+  fn(app);
+  app.querySelectorAll('select[id],input[id]').forEach(el => { if (!(el.id in kept)) return; if (el.type==='checkbox') el.checked = kept[el.id]; else if (el.tagName!=='SELECT' || [...el.options].some(o=>o.value===kept[el.id])) el.value = kept[el.id]; });
+  app.querySelectorAll('[data-refresh]').forEach(el => el.dispatchEvent(new Event('change')));
+}
+
+/* ================= 위원 로그인 (성명 + 전화번호, 해시만 저장) ================= */
+const phoneDigits = v => String(v||'').replace(/\D/g,'');
+const normName = v => String(v||'').replace(/\s+/g,'');
+/* PBKDF2(SHA-256, 21만 회): 저장된 값만으로 전화번호를 되찾기 어렵게 함 */
+async function authHash(jid, digits){
+  const te = new TextEncoder(), k = await crypto.subtle.importKey('raw', te.encode(digits), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt: te.encode('aion-2026|' + jid), iterations:210000}, k, 256);
+  return 'p2$' + [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const AUTH_TTL = 12*3600e3;
+/* 위원 인증 = ① 연결된 claude.ai 계정으로 접속 + ② 성명·전화번호 확인(12시간 유지). 관리자는 대리 보기 */
+const authed = j => window.SB ? (!!j && ((S.canEdit && S.adminAs===j.id) || (SB.mode==='judge' && SB.judgeId===j.id))) : !!j && ((S.canEdit && S.adminAs===j.id) || (!!j.phoneHash && !!j.uid && j.uid===S.uid && store.get('aionAuth')===j.phoneHash && Date.now() - (+store.get('aionAuthAt')||0) < AUTH_TTL));
+const AUTH = {fails:0, until:0};
+function renderPicker(app){
+  const keep = {n:($('#lgName')||{}).value||'', p:($('#lgPhone')||{}).value||'', f:document.activeElement && document.activeElement.id};
+  const out = Date.now() < AUTH.until;
+  app.innerHTML = `
+    <div class="intro">
+      <figure class="hero"><img src="hero.jpg" alt="명지전문대학 앵커사업단 AI:ON 2026 — 아이디어를 켜고, 가능성을 실행하라." width="1200" height="669" onerror="this.remove()"><figcaption class="hb"><span>1단계 서면 사전평가 + 2단계 본선 발표·시연평가</span><b>${esc(dateKo())} 경진대회 · 시상식</b></figcaption></figure>
+      <div class="login">
+    <h1>심사위원 로그인</h1>
+    <p class="lead">${window.SB ? '성명과 전화번호를 입력하세요. 인증되면 참가팀 목록이 열리고, 이 기기에서 12시간 동안 로그인이 유지됩니다.' : '성명과 전화번호를 입력하세요. 본인 claude.ai 계정으로 접속한 상태여야 하며, 인증되면 참가팀 목록이 열리고 이 기기에서 12시간 동안 로그인이 유지됩니다.'}</p>
+    <form class="panel section" id="login" autocomplete="off">
+      <div class="field"><label for="lgName">성명</label><input type="text" id="lgName" placeholder="예: 홍길동" ${out?'disabled':''}></div>
+      <div class="field"><label for="lgPhone">전화번호</label><input type="text" id="lgPhone" inputmode="tel" placeholder="010-0000-0000" ${out?'disabled':''}></div>
+      <p id="lgMsg" role="alert" style="margin:0;color:var(--bad);font-size:14px;min-height:1.4em">${out?'여러 번 틀려 잠시 잠겼습니다. 1분 뒤 다시 시도하세요.':''}</p>
+      <button class="btn primary" type="submit" style="min-height:48px" ${out?'disabled':''}>로그인</button>
+    </form>
+    ${window.SB && !S.canEdit ? `<details class="panel section" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">관리자 로그인</summary>
+      <form id="adLogin" autocomplete="on" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <div class="field"><label for="adEmail">이메일</label><input type="text" id="adEmail" inputmode="email" autocomplete="username"></div>
+        <div class="field"><label for="adPw">비밀번호</label><input type="password" id="adPw" autocomplete="current-password" style="font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)"></div>
+        <p id="adMsg" role="alert" style="margin:0;color:var(--bad);font-size:14px;min-height:1.4em"></p>
+        <button class="btn" type="submit">관리자 로그인</button></form></details>` : ''}
+    ${window.SB && S.canEdit ? `<p class="small muted" style="margin-top:12px">관리자 ${esc(SB.email||'')} 로그인됨 · <a href="#" id="adOut">관리자 로그아웃</a></p>` : ''}
+      </div></div>
+    <div class="steps"><div class="panel step"><b>1단계 · 서면 사전평가</b><span>최종결과보고서·개발자료로 ①~⑤ 평가 (85점)</span></div>
+      <div class="panel step s2"><b>2단계 · 본선 발표평가</b><span>발표 및 질의응답 5분, ⑥ 발표·시연 역량 (15점)</span></div></div>
+    ${S.canEdit ? `<section class="block" style="margin-top:28px"><h2>관리자: 심사위원 화면 열기</h2>
+      <p class="muted small" style="margin:0">관리자 계정에서만 보입니다. 인증 없이 위원 화면을 열어 대리 입력·확인할 수 있습니다.</p>
+      <div class="formgrid">${judges().map(j => { const n1 = teams().filter(t=>s1ok(scoreOf(j.id,t.no))).length, n2 = teams().filter(t=>s2ok(scoreOf(j.id,t.no))).length;
+        return `<button type="button" class="btn" data-j="${esc(j.id)}" style="text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span>${esc(j.name)} <small class="muted" style="font-weight:400">${esc(j.type||'')} · ${esc(j.org||'')}</small>${j.phoneHash?'':' <span class="chip bad">번호 미등록</span>'}${j.uid?'':' <span class="chip bad">계정 미연결</span>'}</span>
+          <span class="row" style="gap:6px"><span class="chip s1 num">1단계 ${n1}/${teams().length}</span><span class="chip s2 num">2단계 ${n2}/${teams().length}</span></span></button>`; }).join('')}</div></section>` : ''}`;
+  if (!out){ $('#lgName').value = keep.n; $('#lgPhone').value = keep.p; if (keep.f==='lgName'||keep.f==='lgPhone') $('#'+keep.f).focus(); }
+  else setTimeout(() => { if (!S.judgeId) render(); }, AUTH.until - Date.now() + 50);
+  if ($('#adLogin')) $('#adLogin').addEventListener('submit', async e => { e.preventDefault(); $('#adMsg').textContent = '확인 중…';
+    const r = await SB.adminLogin($('#adEmail').value.trim(), $('#adPw').value); if (!r.ok){ $('#adMsg').textContent = r.error; return; } location.reload(); });
+  if ($('#adOut')) $('#adOut').onclick = e => { e.preventDefault(); SB.logout(); };
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { S.judgeId = b.dataset.j; S.adminAs = b.dataset.j; S.no = null; render(); scrollTo(0,0); });
+  $('#login').addEventListener('submit', async e => {
+    e.preventDefault(); const msg = $('#lgMsg'); if (Date.now() < AUTH.until) return;
+    const name = normName($('#lgName').value), ph = phoneDigits($('#lgPhone').value);
+    if (!name || ph.length < 10){ msg.textContent = '성명과 전화번호(숫자 10~11자리)를 모두 입력하세요.'; return; }
+    if (window.SB){ msg.textContent = '확인 중…'; const r = await SB.judgeLogin($('#lgName').value, ph); if (!r.ok){ msg.textContent = r.error; return; } location.reload(); return; }
+    if (!(window.crypto && crypto.subtle)){ msg.textContent = '이 브라우저에서는 인증을 처리할 수 없습니다. 운영본부에 문의하세요.'; return; }
+    const cands = judges().filter(j => normName(j.name)===name); let hit = null;
+    $('#lgMsg').textContent = '확인 중…';
+    for (const j of cands){ if (j.phoneHash && await authHash(j.id, ph)===j.phoneHash){ hit = j; break; } }
+    msg.textContent = '';
+    if (hit && !hit.uid){
+      if (!S.uid){ msg.textContent = 'claude.ai에 로그인한 상태로 이 페이지를 열어 주세요.'; return; }
+      /* 계정 연결 요청: 본인 계정 문서에만 쓸 수 있으며, 운영자가 승인해야 연결됨 */
+      try { const ref = S.db.doc('scores/' + S.uid), snap = await ref.get(), cur = snap.exists ? snap.data() : {};
+        await ref.set({...cur, judgeId: hit.id, claim: true, claimAt: new Date().toISOString(), entries: cur.entries || {}}); }
+      catch(e){ msg.textContent = '연결 요청을 보내지 못했습니다. 이 페이지에 참여(Contributor) 권한으로 초대되어 있는지 운영본부에 확인하세요.'; return; }
+      S.judgeId = hit.id; S.adminAs = null; store.set('aionJudge', hit.id); store.set('aionAuth', hit.phoneHash); store.set('aionAuthAt', String(Date.now()));
+      render(); return; }
+    if (hit && hit.uid !== S.uid){ AUTH.fails++; msg.textContent = '지금 접속한 claude.ai 계정은 이 위원으로 등록된 계정이 아닙니다. 본인 계정으로 접속하세요.'; return; }
+    if (!hit){ AUTH.fails++; if (AUTH.fails>=5){ AUTH.fails=0; AUTH.until=Date.now()+60000; return render(); }
+      msg.textContent = cands.length && !cands.some(j=>j.phoneHash) ? '전화번호가 아직 등록되지 않았습니다. 운영본부에 문의하세요.' : `성명 또는 전화번호가 맞지 않습니다. (${AUTH.fails}/5)`; return; }
+    AUTH.fails = 0; S.judgeId = hit.id; S.adminAs = null; store.set('aionJudge', hit.id); store.set('aionAuth', hit.phoneHash); store.set('aionAuthAt', String(Date.now()));
+    toast(`${hit.name} 위원으로 로그인했습니다`); render(); scrollTo(0,0);
+  });
+}
+
+/* ================= 위원: 팀 목록 ================= */
+function renderJudge(app){
+  if (window.SB && SB.mode==='anon') return renderPicker(app);
+  if (!judges().length || !teams().length){
+    app.innerHTML = '<div class="panel empty">심사위원과 참가팀 명단이 아직 등록되지 않았습니다.' + (S.canEdit ? ' <a href="#setup">설정</a>에서 등록하세요.' : ' 운영본부에 문의하세요.') + '</div>'; return; }
+  const j = judge(S.judgeId);
+  if (j && !j.uid && j.phoneHash && store.get('aionAuth')===j.phoneHash && !S.adminAs){
+    app.innerHTML = `<div class="panel section" style="max-width:560px"><h1>${esc(j.name)} 위원 · 계정 연결 대기</h1>
+      <p class="lead" style="margin:0">성명과 전화번호가 확인되어 운영본부에 <b>계정 연결 요청</b>을 보냈습니다. 운영본부가 승인하면 이 화면이 자동으로 참가팀 목록으로 바뀝니다. 창을 닫았다가 다시 열어도 됩니다.</p>
+      <div><button class="btn ghost" id="cancelWait" type="button">다른 위원으로 로그인</button></div></div>`;
+    $('#cancelWait').onclick = () => { store.set('aionJudge',null); store.set('aionAuth',null); store.set('aionAuthAt',null); S.judgeId = null; render(); };
+    return; }
+  if (!j || !authed(j)) return renderPicker(app);
+  if (S.no && S.teams[S.no]) return renderSheet(app, j, S.teams[S.no]);
+  const list = teams(), n = list.length;
+  const d1 = list.filter(t=>s1ok(scoreOf(j.id,t.no))).length, d2 = list.filter(t=>s2ok(scoreOf(j.id,t.no))).length;
+  const filter = store.get('aionFilter') || 'all';
+  const shown = list.filter(t => { const s = scoreOf(j.id,t.no); return filter==='all' || (filter==='todo1' && !s1ok(s)) || (filter==='todo2' && !s2ok(s)); });
+  app.innerHTML = `
+    <div class="banner info">현재 단계: <b>${esc(stageLabel())}</b> · ${canStage(1)?'1단계 입력 가능':'1단계 마감'} · ${canStage(2)?'2단계(본선) 입력 가능':open2()?'2단계 마감':'2단계는 본선 당일 열립니다'}</div>
+    <div class="row"><div class="grow"><h1>${esc(j.name)} 위원</h1><p class="lead" style="margin:0">${esc([(j.type||'')+' 심사위원', j.org].filter(Boolean).join(' · '))}</p></div>
+      ${S.adminAs===j.id?'<span class="chip warn">관리자 대리 보기</span>':''}<button class="btn ghost" id="logout" type="button">${S.adminAs===j.id?'위원 선택으로':'로그아웃'}</button></div>
+    <div class="row" style="margin-top:16px"><span class="chip s1">1단계 서면</span><div class="progress"><i style="width:${n?d1/n*100:0}%"></i></div><span class="num"><b>${d1}</b> / ${n}팀</span></div>
+    <div class="row" style="margin-top:8px"><span class="chip s2">2단계 본선</span><div class="progress p2"><i style="width:${n?d2/n*100:0}%"></i></div><span class="num"><b>${d2}</b> / ${n}팀</span></div>
+    <div class="row" style="margin-top:14px"><label for="flt" class="muted small">보기</label><select id="flt" style="max-width:240px"><option value="all">전체 ${n}팀</option><option value="todo1">1단계 미입력 ${n-d1}팀</option><option value="todo2">2단계 미입력 ${n-d2}팀</option></select></div>
+    <div class="teamlist">${shown.map(t => { const s = scoreOf(j.id,t.no);
+      return `<button type="button" class="panel team" data-no="${esc(t.no)}"><span class="no">${esc(t.no)}</span>
+        <span class="t1">${esc(teamLabel(t))}</span><span class="t2">${esc(t.work||'')}</span>
+        <span class="t3"><span class="chip todo">${esc(t.univ||'')}</span>${s1ok(s)?`<span class="chip s1 num">1단계 ${sum(s.s1)}</span>`:'<span class="chip todo">1단계 –</span>'}${s2ok(s)?(s.absent2?'<span class="chip bad">본선 불참</span>':`<span class="chip s2 num">2단계 ${s.s2}</span>`):'<span class="chip todo">2단계 –</span>'}${fullOk(s)?`<span class="chip ok num">합계 ${totalOf(s)}</span>`:''}</span></button>`; }).join('') || '<p class="muted">해당하는 팀이 없습니다.</p>'}</div>`;
+  $('#flt').value = filter; $('#flt').onchange = e => { store.set('aionFilter', e.target.value); render(); };
+  $('#logout').onclick = () => { if (window.SB && S.adminAs!==j.id){ SB.logout(); return; } if (S.adminAs!==j.id){ store.set('aionJudge',null); store.set('aionAuth',null); store.set('aionAuthAt',null); } S.judgeId=null; S.adminAs=null; render(); };
+  app.querySelectorAll('.team').forEach(b => b.onclick = () => openSheet(b.dataset.no));
+}
+
+/* ================= 위원: 심사표 ================= */
+const draftKey = (jid,no) => 'aionDraft:' + jid + ':' + no;
+function openSheet(no){
+  S.no = no; const s = scoreOf(S.judgeId, no);
+  S.draft = { s1: s1ok(s) ? [...s.s1] : [null,null,null,null,null], s2: s && Number.isInteger(s.s2) ? s.s2 : null, absent2: !!(s && s.absent2),
+    memo: (s && s.memo) || '', confirm:false, baseRev: s ? (s.rev||null) : null, force:false };
+  S.restored = false;
+  try { const x = JSON.parse(store.get(draftKey(S.judgeId,no)) || 'null');
+    if (x && x.baseRev === S.draft.baseRev && Date.now() - (x.at||0) < 3*864e5){
+      if (canStage(1) && Array.isArray(x.s1)) S.draft.s1 = x.s1.map((v,i)=>Number.isInteger(v)&&v>=0&&v<=S1[i].max?v:null);
+      if (canStage(2)){ S.draft.s2 = Number.isInteger(x.s2)&&x.s2>=0&&x.s2<=S2MAX ? x.s2 : null; S.draft.absent2 = !!x.absent2; }
+      S.draft.memo = String(x.memo||'').slice(0,500); S.restored = true; }
+    else if (x) store.set(draftKey(S.judgeId,no), null);
+  } catch(e){}
+  render(); scrollTo(0,0);
+}
+function dirty(){
+  const d = S.draft; if (!d || !S.no) return false; const s = scoreOf(S.judgeId, S.no);
+  const b1 = s1ok(s) ? s.s1 : [null,null,null,null,null], b2 = s && Number.isInteger(s.s2) ? s.s2 : null;
+  return d.s1.some((v,i)=>v!==b1[i]) || d.s2!==b2 || !!d.absent2!==!!(s&&s.absent2) || (d.memo||'')!==((s&&s.memo)||'');
+}
+function saveDraft(){ const d = S.draft; if (!d || !S.no) return;
+  store.set(draftKey(S.judgeId,S.no), dirty() ? JSON.stringify({s1:d.s1, s2:d.s2, absent2:d.absent2, memo:d.memo, baseRev:d.baseRev, at:Date.now()}) : null); }
+window.addEventListener('beforeunload', e => { if (S.no && dirty()){ saveDraft(); e.preventDefault(); e.returnValue=''; } });
+const tierVals = max => [...new Set(TIERS.map(([,p]) => Math.round(max*p)))];
+function itemHtml(c, i, val, on){
+  return `<div class="item"><p>${c.k} ${esc(c.name)} <span class="num muted">(${c.max}점)</span><small>${esc(c.pt)}</small></p>
+    <div class="pick" role="group" aria-label="${c.k} ${esc(c.name)}">
+      ${tierVals(c.max).map((v,ti)=>`<button type="button" data-i="${i}" data-v="${v}" aria-pressed="${val===v}" ${on?'':'disabled'}>${v}<small>${TIERS[ti][0]}</small></button>`).join('')}
+      <input type="number" data-in="${i}" min="0" max="${c.max}" step="1" inputmode="numeric" value="${val??''}" aria-label="${c.k} 직접 입력" ${on?'':'disabled'}><span class="max">/ ${c.max}</span></div></div>`;
+}
+function renderSheet(app, j, t){
+  const d = S.draft, prev = scoreOf(j.id, t.no), on1 = canStage(1), on2 = canStage(2);
+  const links = String(t.links||'').split(/\s+/).filter(u => /^https:\/\//.test(u));
+  app.innerHTML = `
+    <div class="row" style="margin-bottom:12px"><button class="btn ghost" id="back" type="button">← 팀 목록</button>
+      ${prev ? `<span class="chip ok">마지막 제출 ${esc(fmtTime(prev.updatedAt))}</span>` : ''}</div>
+    ${S.restored && dirty() ? '<div class="banner info">제출하지 않고 나갔던 점수를 이 기기에서 불러왔습니다. 확인한 뒤 제출하세요.</div>' : ''}
+    <form class="panel" id="sheet" autocomplete="off">
+      <dl class="sheet-head">
+        <dt>순번</dt><dd class="num">${esc(t.no)}</dd>
+        <dt>프로젝트명</dt><dd>${esc(t.work||'—')}</dd>
+        <dt>팀명</dt><dd>${esc(teamLabel(t))}${t.field?` <span class="chip todo">${esc(t.field)}</span>`:''}</dd>
+        <dt>대학 · 학과</dt><dd>${esc(t.univ||'')} · ${esc(t.dept||'')}</dd>
+        <dt>팀원</dt><dd>${esc(memText(t)||'—')} <span class="muted">(${members(t).length}명)</span></dd>
+        ${links.length?`<dt>결과물</dt><dd>${links.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join('<br>')}</dd>`:''}
+        <dt>심사위원</dt><dd>${esc(j.name)} (${esc([j.type,j.org].filter(Boolean).join(' · '))})</dd>
+      </dl>
+      <section class="stage"><div class="stage-h"><span>1단계 · 서면 사전평가 (①~⑤, 85점)</span><span class="num" id="sub1"></span></div>
+        ${on1?'':'<p class="small" style="margin:0;padding:8px 18px;color:var(--muted)">1단계가 마감되어 수정할 수 없습니다.</p>'}
+        ${S1.map((c,i)=>itemHtml(c,i,d.s1[i],on1)).join('')}</section>
+      <section class="stage st2"><div class="stage-h"><span>2단계 · 본선 발표·시연평가 (⑥, 15점)</span><span class="num" id="sub2"></span></div>
+        ${on2?'':`<p class="small" style="margin:0;padding:8px 18px;color:var(--muted)">${open2()?'2단계가 마감되어 수정할 수 없습니다.':'2단계는 본선 당일 운영본부가 입력을 엽니다.'}</p>`}
+        ${itemHtml(CRIT[5],5,d.absent2?null:d.s2,on2 && !d.absent2)}
+        <div class="memo" style="border-bottom:0"><label class="check"><input type="checkbox" id="absent2" ${d.absent2?'checked':''} ${on2?'':'disabled'}> 본선 발표 불참 (⑥ 0점 처리)</label></div></section>
+      <div class="memo"><label for="memo">심사 의견 (선택, 500자 이내)</label><textarea id="memo" rows="3" maxlength="500" placeholder="우수한 점, 보완할 점 등">${esc(d.memo)}</textarea></div>
+      <div class="sheet-foot">
+        <div class="total"><span class="muted">합계</span><b id="tot">–</b><span class="muted">/ 100</span><span class="chip todo num" id="cnt"></span></div>
+        <label class="check grow"><input type="checkbox" id="confirm" ${d.confirm?'checked':''}> 위 점수로 평가했음을 확인합니다 (${esc(j.name)})</label>
+        <button class="btn primary" id="save" type="submit">제출</button></div>
+    </form>`;
+  const form = $('#sheet');
+  form.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b || b.disabled) return; e.preventDefault();
+    const i = +b.dataset.i, v = +b.dataset.v; if (i<5) d.s1[i] = v; else d.s2 = v; syncPick(i); refresh(); saveDraft(); });
+  form.addEventListener('input', e => { const el = e.target;
+    if (el.dataset.in !== undefined){ const i = +el.dataset.in, max = CRIT[i].max; let v = el.value==='' ? null : Math.round(Number(el.value));
+      if (v!=null && (isNaN(v) || v<0 || v>max)){ el.setCustomValidity(`0~${max} 사이 정수`); el.reportValidity(); v = null; } else el.setCustomValidity('');
+      if (i<5) d.s1[i] = v; else d.s2 = v; syncPick(i, true); }
+    if (el.id==='memo') d.memo = el.value;
+    refresh(); saveDraft(); });
+  form.addEventListener('change', e => { const el = e.target;
+    if (el.id==='absent2'){ d.absent2 = el.checked; saveDraft(); return render(); }
+    if (el.id==='confirm'){ d.confirm = el.checked; refresh(); } });
+  form.addEventListener('submit', e => { e.preventDefault(); saveScore(j, t); });
+  $('#back').onclick = () => { const b = $('#back');
+    if (dirty() && !b.dataset.arm){ saveDraft(); b.dataset.arm='1'; b.textContent='제출하지 않고 나가기 (한 번 더)'; b.style.color='var(--warn)';
+      toast('아직 제출하지 않았습니다. 작성 내용은 이 기기에 보관됩니다'); setTimeout(()=>{ if (b.isConnected){ delete b.dataset.arm; b.textContent='← 팀 목록'; b.style.color=''; } },5000); return; }
+    S.no = null; render(); };
+  refresh();
+}
+function syncPick(i, fromInput){
+  const d = S.draft, v = i<5 ? d.s1[i] : d.s2;
+  document.querySelectorAll(`[data-i="${i}"]`).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v===v)));
+  if (!fromInput){ const inp = document.querySelector(`[data-in="${i}"]`); if (inp) inp.value = v ?? ''; }
+}
+/* 단계별 상태: full(모두 입력) · none(비어 있음) · part(일부만) */
+function stageState(){
+  const d = S.draft, f1 = d.s1.filter(v=>v!=null).length;
+  return { st1: f1===5 ? 'full' : f1===0 ? 'none' : 'part', st2: (d.absent2 || d.s2!=null) ? 'full' : 'none' };
+}
+function refresh(){
+  const d = S.draft, {st1, st2} = stageState(), j = judge(S.judgeId);
+  const t1 = sum(d.s1.filter(v=>v!=null)), t2 = d.absent2 ? 0 : (d.s2 ?? 0);
+  $('#sub1').textContent = st1==='none' ? '–' : `${t1} / 85`;
+  $('#sub2').textContent = st2==='none' ? '–' : (d.absent2 ? '불참 0' : `${t2} / 15`);
+  $('#tot').textContent = (st1==='none' && st2==='none') ? '–' : t1 + t2;
+  const c = $('#cnt'); c.textContent = `1단계 ${d.s1.filter(v=>v!=null).length}/5 · 2단계 ${st2==='full'?'1/1':'0/1'}`;
+  c.className = 'chip num ' + (st1==='full' && st2==='full' ? 'ok' : 'todo');
+  const any = (canStage(1) && st1==='full') || (canStage(2) && st2==='full');
+  $('#save').disabled = !(d.confirm && any && st1!=='part') || !j;
+}
+async function saveScore(j, t){
+  const d = S.draft, btn = $('#save'), {st1, st2} = stageState();
+  if (!authed(judge(j.id))){ toast('로그인이 풀렸습니다. 다시 로그인하세요'); S.no=null; return render(); }
+  if (!j.uid){ toast('이 위원의 claude.ai 계정이 연결되지 않아 저장할 수 없습니다'); return; }
+  if (st1==='part'){ toast('1단계 다섯 항목을 모두 입력하세요'); return; }
+  btn.disabled = true; btn.textContent = '확인 중…';
+  /* 점수 문서 = 위원 계정마다 1개(scores/{계정}). 저장 권한 규칙상 본인 계정 문서만 쓸 수 있음(관리자 제외) */
+  const ref = S.db.doc('scores/' + j.uid); let doc, cur;
+  try { const snap = await ref.get(); doc = snap.exists ? snap.data() : {judgeId:j.id, entries:{}}; cur = cleanEntry((doc.entries||{})[t.no]); }
+  catch(e){ btn.disabled=false; btn.textContent='다시 제출'; toast('저장소에 연결하지 못했습니다. 다시 제출하세요'); return; }
+  btn.disabled = false; btn.textContent = '제출';
+  if ((cur ? cur.rev||null : null) !== d.baseRev && !d.force){ d.force = true; btn.textContent = '그래도 덮어쓰기';
+    toast('다른 기기에서 이 심사표가 먼저 저장(또는 초기화)됐습니다. 확인 후 한 번 더 누르면 덮어씁니다'); return; }
+  /* 열린 단계만 이번 입력값으로, 닫힌 단계는 서버 값을 그대로 둔다 */
+  const body = { judgeName:j.name, no:t.no,
+    s1: canStage(1) ? (st1==='full' ? d.s1.map(Number) : null) : (cur ? cur.s1 ?? null : null),
+    s1At: canStage(1) ? (st1==='full' ? new Date().toISOString() : null) : (cur ? cur.s1At ?? null : null),
+    s2: canStage(2) ? (d.absent2 ? null : d.s2) : (cur ? cur.s2 ?? null : null),
+    absent2: canStage(2) ? !!d.absent2 : !!(cur && cur.absent2),
+    s2At: canStage(2) ? (st2==='full' ? new Date().toISOString() : null) : (cur ? cur.s2At ?? null : null),
+    memo: (d.memo||'').slice(0,500), updatedAt: new Date().toISOString(), by: S.uid||null, via: S.adminAs ? 'admin' : 'judge',
+    rev: Date.now().toString(36) + Math.random().toString(36).slice(2,9) };
+  if (canStage(1) && st1==='full' && cur && Array.isArray(cur.s1) && cur.s1.join()===body.s1.join()) body.s1At = cur.s1At || body.s1At;
+  if (cur) body.hist = [...(Array.isArray(cur.hist)?cur.hist:[]), {s1:cur.s1??null, s2:cur.s2??null, absent2:!!cur.absent2, memo:cur.memo||'', updatedAt:cur.updatedAt||null, via:cur.via||null}].slice(-10);
+  if (doc.judgeId && doc.judgeId !== j.id){ btn.disabled=false; btn.textContent='제출'; toast('계정 연결이 맞지 않아 저장하지 않았습니다. 운영본부에 문의하세요'); return; }
+  btn.disabled = true; btn.textContent = '저장 중…';
+  try {
+    await ref.set({judgeId:j.id, updatedAt:body.updatedAt, entries:{...(doc.entries||{}), [t.no]: body}});
+    if (!window.SB) S.scores[key(j.id,t.no)] = {...body, judgeId:j.id}; store.set(draftKey(j.id,t.no), null);
+    toast(`${teamLabel(t)} 점수를 제출했습니다 (합계 ${totalOf(body)}점)`);
+    const st = canStage(2) ? s2ok : s1ok; const next = teams().find(x => !st(scoreOf(j.id,x.no)));
+    if (next) openSheet(next.no); else { S.no = null; render(); }
+  } catch(e){ btn.disabled=false; btn.textContent='다시 제출'; toast(e && e.code==='invalid_argument' ? '저장 권한이 없습니다. 운영본부에 문의하세요' : '저장하지 못했습니다. 연결을 확인하고 다시 제출하세요'); }
+}
+
+/* ================= 집계 · 수상 ================= */
+function teamStat(t){
+  const js = judges(), ss = js.map(j => scoreOf(j.id, t.no)), got = ss.filter(s => s1ok(s) || s2ok(s)), full = ss.filter(fullOk);
+  const base = full.length ? full : got;
+  const avgOf = f => base.length ? base.reduce((a,s)=>a+f(s),0)/base.length : null;
+  const items = CRIT.map((c,i) => avgOf(s => itemsOf(s)[i] ?? 0));
+  const totals = base.map(totalOf);
+  return { t, ss, n:base.length, full:full.length, avg: avgOf(totalOf), items,
+    s1: avgOf(s => s1ok(s) ? sum(s.s1) : 0), s2: avgOf(s => s2val(s) ?? 0),
+    gap: totals.length>=2 ? Math.max(...totals)-Math.min(...totals) : null,
+    absent: ss.some(s => s && s.absent2), out: !!C().excludeAbsent && ss.filter(Boolean).length>0 && ss.filter(s=>s2ok(s)).length>0 && ss.filter(s=>s2ok(s)).every(s=>s.absent2) };
+}
+function cmpStat(a,b){
+  if (!near(a.avg,b.avg)) return b.avg - a.avg;
+  for (const i of TIE_ORDER){ if (!near(a.items[i], b.items[i])) return b.items[i] - a.items[i]; }
+  return 0;
+}
+function tieReason(a,b){
+  if (!near(a.avg,b.avg)) return '';
+  for (const i of TIE_ORDER){ if (!near(a.items[i], b.items[i])) return `평균 동점 → ${CRIT[i].k} ${CRIT[i].name}로 결정`; }
+  return '완전 동점 (운영위원회 결정 필요)';
+}
+function ranking(){
+  const rows = teams().map(teamStat), scored = rows.filter(r => r.avg!=null && !r.out);
+  rows.forEach(r => { r.rank = (r.avg==null || r.out) ? null : scored.filter(x => cmpStat(x,r) < 0).length + 1;
+    const twin = scored.find(x => x!==r && near(x.avg, r.avg)); r.tie = twin ? tieReason(r, twin) : ''; });
+  rows.sort((a,b) => (a.rank??999)-(b.rank??999) || String(a.t.no).localeCompare(String(b.t.no)));
+  return rows;
+}
+function computeAwards(rows){
+  rows = rows || ranking(); const q = quota(); const seq = AWARDS.flatMap(a => Array(q[a]).fill(a));
+  const out = {}; const list = rows.filter(r => r.rank!=null);
+  rows.filter(r => r.out).forEach(r => out[r.t.no] = {award:'수상 제외', excluded:true});
+  list.forEach((r,i) => { const aw = seq[i] || '선외';
+    const tie = (i>0 && cmpStat(list[i-1],r)===0 && (seq[i-1]||'선외')!==aw) || (i<list.length-1 && cmpStat(list[i+1],r)===0 && (seq[i+1]||'선외')!==aw);
+    out[r.t.no] = {award:aw, tie}; });
+  return out;
+}
+const progress = () => { const n = teams().length * judges().length;
+  const g1 = Object.values(S.scores).filter(s1ok).length, g2 = Object.values(S.scores).filter(s2ok).length; return {n, g1, g2}; };
+
+function renderResults(app){
+  const rows = ranking(), AW = computeAwards(rows), q = quota(), pz = prize(), js = judges(), P = progress();
+  const cnt = a => Object.values(AW).filter(v => v.award===a).length;
+  const gaps = rows.filter(r => r.gap!=null && r.gap>=GAP_LIMIT);
+  const qsum = sum(AWARDS.map(a=>q[a]));
+  app.innerHTML = `
+    <div class="row" style="margin-bottom:6px"><div class="grow"><h1>집계 · 수상</h1>
+      <p class="lead" style="margin:0">팀 점수는 심사위원 ${js.length}명 합계의 평균입니다(1단계 85 + 2단계 15). 평균이 같으면 ③ 결과 구현 완성도 → ⑥ 발표·시연 → ① 문제 해결 → ② AI 활용 평균이 높은 팀이 앞섭니다. 순위대로 대상 → 금상 → 은상 → 동상 → 장려상 정원을 채웁니다.</p></div>
+      <button class="btn primary" id="xlsx" type="button">엑셀로 받기</button></div>
+    <div class="stats" style="margin:12px 0 20px"><span>단계 <b>${esc(stageLabel())}</b></span><span>1단계 제출 <b class="num">${P.g1}</b> / ${P.n}</span><span>2단계 제출 <b class="num">${P.g2}</b> / ${P.n}</span>
+      <span>위원 간 ${GAP_LIMIT}점 이상 차이 <b class="num">${gaps.length}</b>팀</span>${S.bad.length?`<span class="chip bad">형식 오류·미연결 계정으로 뺀 점수 ${S.bad.length}건</span>`:''}</div>
+    ${P.g2 < P.n ? '<div class="banner">2단계(본선) 점수가 아직 모두 들어오지 않았습니다. 아래 순위·수상은 들어온 점수로 계산한 <b>가집계</b>입니다.</div>' : ''}
+    <section class="block"><h2>수상 현황 · 시상금</h2>
+      <div class="tablebox"><table><thead><tr><th>구분</th><th class="n">정원</th><th class="n">배정</th><th class="n">시상금(팀당)</th><th class="n">상금 총계</th></tr></thead><tbody>
+      ${AWARDS.map(a=>`<tr><td><b>${a}</b></td><td class="n">${q[a]}팀</td><td class="n">${cnt(a)}팀</td><td class="n">${won(pz[a])}</td><td class="n">${won(pz[a]*q[a])}</td></tr>`).join('')}
+      <tr><td><b>계</b></td><td class="n"><b>${qsum}팀</b></td><td class="n"><b>${sum(AWARDS.map(cnt))}팀</b></td><td></td><td class="n"><b>${won(sum(AWARDS.map(a=>pz[a]*q[a])))}</b></td></tr></tbody></table></div>
+      <p class="small muted" style="margin:0">상금은 팀 대표자에게 일괄 지급. 정원·상금은 설정에서 바꿀 수 있습니다. ${qsum!==teams().length?`<span class="chip warn">정원 합 ${qsum}팀 · 참가 ${teams().length}팀</span>`:''}</p></section>
+    <section class="block"><h2>대학별 현황</h2>
+      <div class="tablebox"><table><thead><tr><th>대학</th><th class="n">참가팀</th><th class="n">참가 인원</th>${AWARDS.map(a=>`<th class="n">${a}</th>`).join('')}</tr></thead><tbody>
+      ${[...new Set([...UNIVS, ...teams().map(t=>t.univ||'')])].filter(Boolean).map(u => { const ts = teams().filter(t=>t.univ===u);
+        return `<tr><td>${esc(u)}</td><td class="n">${ts.length}</td><td class="n">${sum(ts.map(t=>members(t).length))}</td>${AWARDS.map(a=>`<td class="n">${ts.filter(t=>AW[t.no]&&AW[t.no].award===a).length}</td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div></section>
+    <section class="block"><h2>위원별 진행</h2>
+      <div class="tablebox"><table><thead><tr><th>심사위원</th><th>구분</th><th>소속</th><th class="n">1단계</th><th class="n">2단계</th><th>마지막 제출</th></tr></thead><tbody>
+      ${js.map(j => { const mine = teams().map(t=>scoreOf(j.id,t.no)).filter(Boolean), last = mine.map(s=>s.updatedAt).sort().pop(), n = teams().length;
+        const a = mine.filter(s1ok).length, b = mine.filter(s2ok).length;
+        return `<tr><td>${esc(j.name)}</td><td>${esc(j.type||'')}</td><td>${esc(j.org||'')}</td><td class="n"><span class="chip ${a===n&&n?'ok':'todo'}">${a}/${n}</span></td><td class="n"><span class="chip ${b===n&&n?'ok':'todo'}">${b}/${n}</span></td><td class="num">${last?esc(fmtTime(last)):'–'}</td></tr>`; }).join('')}
+      </tbody></table></div></section>
+    <section class="block"><h2>위원 간 점수 차 ${GAP_LIMIT}점 이상 · ${gaps.length}팀</h2>
+      ${gaps.length ? `<div class="tablebox"><table><thead><tr><th>순번</th><th>팀명</th>${js.map(j=>`<th class="n">${esc(j.name)}</th>`).join('')}<th class="n">차이</th></tr></thead><tbody>
+      ${gaps.sort((a,b)=>b.gap-a.gap).map(r=>`<tr><td class="num">${esc(r.t.no)}</td><td>${esc(teamLabel(r.t))}</td>${r.ss.map(s=>`<td class="n">${s?totalOf(s):'–'}</td>`).join('')}<td class="n"><span class="chip bad">${r.gap}점</span></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted" style="margin:0">해당하는 팀이 없습니다.</p>'}</section>
+    <section class="block"><div class="row"><h2 class="grow">순위 · 수상(안) · ${rows.length}팀</h2></div>
+      <div class="tablebox"><table><thead><tr><th class="n">순위</th><th>수상(안)</th><th>순번</th><th>대학</th><th>팀명</th><th>프로젝트명</th>${js.map(j=>`<th class="n">${esc(j.name)}</th>`).join('')}<th class="n">점수 차</th><th class="n">평균</th>${CRIT.map(c=>`<th class="n">${c.k}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(r => { const aw = AW[r.t.no]; return `<tr class="${aw&&aw.award==='대상'?'top1':''}"><td class="n">${r.rank??'–'}</td>
+        <td>${aw ? (aw.excluded?'<span class="chip warn">본선 불참 · 제외</span>':`<b>${esc(aw.award)}</b>${aw.tie?' <span class="chip warn">경계 동점</span>':''}`) : '–'}${r.tie?`<br><small class="muted">${esc(r.tie)}</small>`:''}</td>
+        <td class="num">${esc(r.t.no)}</td><td style="white-space:nowrap">${esc(r.t.univ||'')}</td><td style="white-space:nowrap">${esc(teamLabel(r.t))}</td><td style="min-width:220px">${esc(r.t.work||'')}</td>
+        ${r.ss.map(s=>`<td class="n">${s&&(s1ok(s)||s2ok(s)) ? totalOf(s) + (fullOk(s)?'':'<small class="muted">*</small>') + (s.absent2?' <span class="chip bad">불참</span>':'') : '–'}</td>`).join('')}
+        <td class="n">${r.gap==null?'–':r.gap>=GAP_LIMIT?`<span class="chip bad">${r.gap}</span>`:r.gap}</td><td class="n"><b>${fmt1(r.avg)}</b></td>${r.items.map(v=>`<td class="n">${fmt1(v)}</td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div><p class="small muted" style="margin:0">* 한 단계만 입력된 점수(가집계). ①~⑥ 칸은 위원 평균입니다.</p></section>
+    <section class="panel section"><h2>점수 수정 이력</h2>
+      <div class="row"><select id="histTeam" class="grow" style="max-width:520px">${teams().map(t=>`<option value="${esc(t.no)}">${esc(t.no)} · ${esc(teamLabel(t))}</option>`).join('')}</select><button class="btn" id="histGo" type="button">이력 보기</button></div><div id="histOut"></div></section>`;
+  $('#xlsx').onclick = exportXlsx;
+  $('#histGo').onclick = () => { const no = $('#histTeam').value, out = [];
+    judges().forEach(j => { const s = scoreOf(j.id,no); if (!s) return;
+      (s.hist||[]).forEach(h => out.push({j:j.name, at:h.updatedAt, kind:'이전 제출', s:h})); out.push({j:j.name, at:s.updatedAt, kind:'현재 점수', s, now:true}); });
+    $('#histOut').innerHTML = out.length ? `<div class="tablebox"><table><thead><tr><th>위원</th><th>구분</th><th>시각</th>${CRIT.map(c=>`<th class="n">${c.k}</th>`).join('')}<th class="n">합계</th><th>입력</th></tr></thead><tbody>
+      ${out.map(x=>{ const it = [...(Array.isArray(x.s.s1)?x.s.s1:[null,null,null,null,null]), x.s.absent2?0:x.s.s2]; return `<tr${x.now?' style="font-weight:700"':''}><td>${esc(x.j)}</td><td>${x.kind}</td><td class="num">${esc(fmtTime(x.at))}</td>${it.map(v=>`<td class="n">${esc(v??'–')}</td>`).join('')}<td class="n">${esc(sum(it.map(v=>Number(v)||0)))}</td><td>${x.s.via==='admin'?'관리자 대리':'위원'}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<p class="muted">제출된 점수가 없습니다.</p>'; };
+}
+async function saveFile(name, blob){
+  if (!S.downloads){ toast('이 화면에서는 파일을 받을 수 없습니다'); return false; }
+  try { await S.downloads.save({filename:name, data:blob}); return true; } catch(e){ if (!(e && e.code==='declined')) toast('파일을 저장하지 못했습니다'); return false; }
+}
+async function exportXlsx(){
+  if (!window.XLSX){ toast('엑셀 도구를 불러오지 못했습니다'); return; }
+  const rows = ranking(), AW = computeAwards(rows), js = judges(), pz = prize();
+  const sumSheet = [['순위','수상(안)','동점 처리','순번','대학','학과','팀명','프로젝트명','분야','인원', ...js.map(j=>j.name+' 합계'),'점수 차','평균', ...CRIT.map(c=>`${c.k} ${c.name} 평균`),'1단계 평균','2단계 평균','시상금']];
+  rows.forEach(r => { const aw = AW[r.t.no]; sumSheet.push([r.rank??'', aw?aw.award:'', r.tie||'', r.t.no, r.t.univ||'', r.t.dept||'', teamLabel(r.t), r.t.work||'', r.t.field||'', members(r.t).length,
+    ...r.ss.map(s=>s?totalOf(s):''), r.gap??'', r.avg==null?'':Math.round(r.avg*100)/100, ...r.items.map(v=>v==null?'':Math.round(v*100)/100), r.s1==null?'':Math.round(r.s1*100)/100, r.s2==null?'':Math.round(r.s2*100)/100, aw&&pz[aw.award]?pz[aw.award]:'']); });
+  const raw = [['순번','팀명','심사위원','구분','소속', ...CRIT.map(c=>`${c.k} ${c.name}(${c.max})`),'1단계 소계','2단계','합계','본선 불참','심사 의견','1단계 제출','2단계 제출']];
+  teams().forEach(t => js.forEach(j => { const s = scoreOf(j.id,t.no); if (!s) return; const it = itemsOf(s);
+    raw.push([t.no, teamLabel(t), j.name, j.type||'', j.org||'', ...it.map(v=>v??''), s1ok(s)?sum(s.s1):'', s2val(s)??'', totalOf(s), s.absent2?'Y':'', s.memo||'', s.s1At?fmtStamp(s.s1At):'', s.s2At?fmtStamp(s.s2At):'']); }));
+  const ppl = [['상격','순위','순번','대학','학과','성명','팀명','프로젝트명','팀 시상금']];
+  rows.filter(r => AW[r.t.no] && AWARDS.includes(AW[r.t.no].award)).forEach(r => members(r.t).forEach((m,k) => ppl.push([AW[r.t.no].award, r.rank, r.t.no, r.t.univ||'', m.dept||r.t.dept||'', m.name, teamLabel(r.t), r.t.work||'', k===0 ? pz[AW[r.t.no].award] : ''])));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumSheet), '팀별 집계');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(raw), '위원별 항목 점수');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ppl), '수상자 명단');
+  if (await saveFile(`${evYear()}_AION_경진대회_심사결과.xlsx`, new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))) toast('엑셀 파일을 저장했습니다');
+}
+
+/* ================= PDF 공통 (캔버스 → jsPDF) ================= */
+const PDF_FONT = '"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+function wrapLines(ctx, text, maxW){
+  const out = [];
+  String(text).split('\n').forEach(par => { let line = '';
+    for (const w of par.split(/(?<=\s)/)){ const t = line + w;
+      if (ctx.measureText(t.trimEnd()).width <= maxW){ line = t; continue; }
+      if (line.trim()){ out.push(line.trimEnd()); line = ''; }
+      for (const ch of w){ const u = line + ch; if (ctx.measureText(u.trimEnd()).width > maxW && line){ out.push(line.trimEnd()); line = ch.trimStart(); } else line = u; } }
+    out.push(line.trimEnd()); });
+  return out;
+}
+function textBlock(ctx, text, x, y, w, h, size, weight, align, fam){
+  let s = size, lines; fam = fam || PDF_FONT;
+  do { ctx.font = `${weight} ${s}px ${fam}`; lines = wrapLines(ctx, text, w - 14); s -= 1; } while (lines.length * s * 1.3 > h - 6 && s > 10);
+  s += 1; const lh = s * 1.3; let ty = y + h/2 - (lines.length-1)*lh/2;
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; const tx = align==='left' ? x + 10 : align==='right' ? x + w - 10 : x + w/2;
+  lines.forEach(l => { ctx.fillText(l, tx, ty); ty += lh; });
+}
+async function loadFonts(fam, text){ if (!document.fonts || !document.fonts.load) return; try { await Promise.all(['400','700','800'].map(w => document.fonts.load(`${w} 30px ${fam}`, text))); } catch(e){} }
+async function makePdf(pages, filename, opts){
+  if (!window.jspdf || !window.jspdf.jsPDF){ toast('PDF 도구를 불러오지 못했습니다'); return; }
+  if (!pages.length){ toast('출력할 내용이 없습니다'); return; }
+  const land = opts.landscape, W = land ? 1754 : 1240, H = land ? 1240 : 1754;
+  const cv = document.createElement('canvas'); cv.width = opts.w || W; cv.height = opts.h || H; const ctx = cv.getContext('2d');
+  const pdf = new window.jspdf.jsPDF({unit:'mm', format:'a4', orientation: land ? 'landscape' : 'portrait', compress:true});
+  const st = $('#pdfStatus'); const btns = document.querySelectorAll('[data-pdf]'); btns.forEach(b => b.disabled = true);
+  try {
+    await loadFonts(opts.fam || PDF_FONT, opts.text || '');
+    for (let k = 0; k < pages.length; k++){
+      if (st) st.textContent = `만드는 중 ${k+1} / ${pages.length}`;
+      ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,cv.width,cv.height); ctx.fillStyle = '#111'; ctx.strokeStyle = '#111';
+      await pages[k](ctx, cv.width, cv.height);
+      if (k) pdf.addPage('a4', land ? 'landscape' : 'portrait');
+      pdf.addImage(cv.toDataURL('image/jpeg', .88), 'JPEG', 0, 0, land?297:210, land?210:297);
+      await new Promise(r => setTimeout(r, 0));
+    }
+    if (st) st.textContent = `${pages.length}장 완성`;
+    if (await saveFile(filename, new Blob([pdf.output('arraybuffer')]))) toast(`${pages.length}장짜리 PDF를 저장했습니다`);
+  } catch(e){ toast(e && e.message==='seal' ? '직인 이미지를 불러오지 못했습니다' : 'PDF를 만들지 못했습니다'); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+const draftMark = () => lock2() ? '' : ' (가출력 · 최종 마감 전)';
+function box(ctx, x, y, w, h, fill, lw){ if (fill){ ctx.fillStyle = fill; ctx.fillRect(x,y,w,h); ctx.fillStyle = '#111'; } ctx.lineWidth = lw || 1.4; ctx.strokeRect(x,y,w,h); }
+
+/* 표 한 장: cols = [{h, w, a}] (w 합 = 표 너비) */
+function tablePage(ctx, W, H, o){
+  const L = 70, R = W - 70; let y = 70;
+  box(ctx, L, y, R-L, 76, '#E4E8F0', 2.5); textBlock(ctx, o.title, L, y, R-L, 76, 34, 700); y += 96;
+  ctx.font = `400 20px ${PDF_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(o.sub || '', L, y); ctx.textAlign = 'right'; ctx.fillText(o.right || '', R, y); y += 26;
+  const tw = sum(o.cols.map(c=>c.w)), sc = (R-L)/tw, hh = 54, rh = o.rh || 44;
+  let x = L; if (o.rows.length){ o.cols.forEach(c => { const w = c.w*sc; box(ctx, x, y, w, hh, '#EEF0F4'); textBlock(ctx, c.h, x, y, w, hh, 18, 700); x += w; }); y += hh; }
+  o.rows.forEach(row => { x = L; o.cols.forEach((c,i) => { const w = c.w*sc; box(ctx, x, y, w, rh, row.fill); ctx.fillStyle = row.ink || '#111'; textBlock(ctx, String(row.v[i] ?? ''), x, y, w, rh, 18, row.bold?700:400, c.a); ctx.fillStyle = '#111'; x += w; }); y += rh; });
+  if (o.after) o.after(ctx, L, R, y + 24);
+  ctx.font = `400 15px ${PDF_FONT}`; ctx.fillStyle = '#666'; ctx.textAlign = 'center'; ctx.fillText(`${evTitle()} · 온라인 평가시스템 출력 · ${o.page}`, W/2, H - 36); ctx.fillStyle = '#111';
+}
+function signLine(ctx, x, y, label, j){
+  ctx.font = `400 21px ${PDF_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${label}  소속 : ${j.org||''}`, x, y); ctx.fillText(`성명 : ${j.name||''}`, x + 560, y); ctx.fillText('(서명)', x + 900, y);
+}
+function chunk(a, n, lastMax){ const out = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i+n)); if (!out.length) out.push([]); else if (lastMax != null && out[out.length-1].length > lastMax) out.push([]); return out; }
+
+/* 1) 위원별 종합 심사표 (가로, 팀 20개씩) */
+function judgePages(j){
+  const cols = [{h:'순번',w:60},{h:'대학',w:150},{h:'팀명',w:180},{h:'프로젝트명',w:430,a:'left'}, ...CRIT.map(c=>({h:`${c.k}\n(${c.max})`,w:72})),{h:'합계\n(100)',w:90}];
+  const rows = teams().map(t => { const s = scoreOf(j.id,t.no), it = itemsOf(s); return {v:[t.no, t.univ||'', teamLabel(t), t.work||'', ...it.map((v,i)=>i===5&&s&&s.absent2?'불참':v??''), s&&(s1ok(s)||s2ok(s))?totalOf(s):'']}; });
+  const parts = chunk(rows, 18, 15);
+  return parts.map((rs, pi) => (ctx, W, H) => tablePage(ctx, W, H, { title:`${evTitle()} 심사표 (위원별 종합)${draftMark()}`, sub:`심사위원 ${j.name} · ${j.type||''} · ${j.org||''}`, right:`1단계 서면 ①~⑤ · 2단계 본선 ⑥`, cols, rows:rs, page:`${pi+1}/${parts.length}`,
+    after: pi===parts.length-1 ? (c,L,R,y) => { c.font = `400 19px ${PDF_FONT}`; c.textAlign='left'; c.fillText('위와 같이 평가하였음을 확인합니다.', L, y + 10); c.textAlign='right'; c.fillText(dateKo(), R, y + 10); signLine(c, L, y + 70, '심사위원', j); } : null }));
+}
+/* 2) 팀별 개인 심사표 (세로, 위원 × 팀 1장) */
+function teamSheetPage(t, j){
+  return (ctx, W, H) => {
+    const s = scoreOf(j.id, t.no), it = itemsOf(s), L = 80, R = W - 80; let y = 90;
+    box(ctx, L, y, R-L, 88, '#E4E8F0', 2.5); textBlock(ctx, `${evTitle()} 심사표${draftMark()}`, L, y, R-L, 88, 36, 700); y += 112;
+    const info = [['순번', t.no, '대학', t.univ||''], ['팀명', teamLabel(t), '학과', t.dept||''], ['프로젝트명', t.work||'', '', '']];
+    info.forEach(([a,b,c,d], k) => { const h = 60; box(ctx, L, y, 170, h, '#EEF0F4'); textBlock(ctx, a, L, y, 170, h, 22, 700);
+      if (c){ box(ctx, L+170, y, 420, h); textBlock(ctx, b, L+170, y, 420, h, 22, 400); box(ctx, L+590, y, 150, h, '#EEF0F4'); textBlock(ctx, c, L+590, y, 150, h, 22, 700); box(ctx, L+740, y, R-L-740, h); textBlock(ctx, d, L+740, y, R-L-740, h, 21, 400); }
+      else { box(ctx, L+170, y, R-L-170, h); textBlock(ctx, b, L+170, y, R-L-170, h, 22, 400, 'left'); } y += h; });
+    y += 30; const cx = [L, L+150, L+470, R-260, R-130, R]; const hh = 56;
+    [['단계',0,1],['평가 항목',1,2],['평가 포인트',2,3],['배점',3,4],['점수',4,5]].forEach(([h,a,b]) => { box(ctx, cx[a], y, cx[b]-cx[a], hh, '#EEF0F4'); textBlock(ctx, h, cx[a], y, cx[b]-cx[a], hh, 21, 700); }); y += hh;
+    const rh = 92;
+    [[0,5,'1단계\n서면 사전평가'],[5,6,'2단계\n본선 발표평가']].forEach(([a,b,lab]) => { box(ctx, cx[0], y, cx[1]-cx[0], rh*(b-a)); textBlock(ctx, lab, cx[0], y, cx[1]-cx[0], rh*(b-a), 20, 600);
+      for (let i = a; i < b; i++){ const yy = y + (i-a)*rh; const c = CRIT[i];
+        box(ctx, cx[1], yy, cx[2]-cx[1], rh); textBlock(ctx, `${c.k} ${c.name}`, cx[1], yy, cx[2]-cx[1], rh, 20, 600, 'left');
+        box(ctx, cx[2], yy, cx[3]-cx[2], rh); textBlock(ctx, c.pt, cx[2], yy, cx[3]-cx[2], rh, 18, 400, 'left');
+        box(ctx, cx[3], yy, cx[4]-cx[3], rh); textBlock(ctx, String(c.max), cx[3], yy, cx[4]-cx[3], rh, 22, 400);
+        box(ctx, cx[4], yy, cx[5]-cx[4], rh); ctx.fillStyle = '#1F3FAF'; textBlock(ctx, i===5 && s && s.absent2 ? '불참 0' : String(it[i] ?? ''), cx[4], yy, cx[5]-cx[4], rh, 32, 700); ctx.fillStyle = '#111'; }
+      y += rh*(b-a); });
+    const tot = (lab, v, max) => { box(ctx, cx[0], y, cx[3]-cx[0], 62, '#F4F5F8'); textBlock(ctx, lab, cx[0], y, cx[3]-cx[0], 62, 22, 700); box(ctx, cx[3], y, cx[4]-cx[3], 62); textBlock(ctx, String(max), cx[3], y, cx[4]-cx[3], 62, 22, 400);
+      box(ctx, cx[4], y, cx[5]-cx[4], 62); ctx.fillStyle = '#1F3FAF'; textBlock(ctx, v, cx[4], y, cx[5]-cx[4], 62, 34, 700); ctx.fillStyle = '#111'; y += 62; };
+    tot('1단계 소계', s1ok(s) ? String(sum(s.s1)) : '', 85); tot('합계', s && (s1ok(s)||s2ok(s)) ? String(totalOf(s)) : '', 100);
+    y += 24; box(ctx, L, y, 150, 190, '#EEF0F4'); textBlock(ctx, '심사\n의견', L, y, 150, 190, 22, 700); box(ctx, L+150, y, R-L-150, 190);
+    ctx.font = `400 19px ${PDF_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; wrapLines(ctx, (s&&s.memo)||'', R-L-180).slice(0,7).forEach((l,k) => ctx.fillText(l, L+166, y+14+k*25)); y += 220;
+    ctx.textBaseline = 'middle'; ctx.font = `400 20px ${PDF_FONT}`; ctx.textAlign = 'right'; ctx.fillText(dateKo(), R, y); signLine(ctx, L, y + 56, '심사위원', j);
+    ctx.font = `400 15px ${PDF_FONT}`; ctx.fillStyle = '#666'; ctx.textAlign = 'center';
+    ctx.fillText(s ? `전자 제출 ${s.s1At?'1단계 '+fmtStamp(s.s1At):''}${s.s2At?' · 2단계 '+fmtStamp(s.s2At):''} · 본인 확인 체크 완료` : '미제출', W/2, H - 64);
+    ctx.fillText(`${evTitle()} · 온라인 평가시스템 출력`, W/2, H - 38); ctx.fillStyle = '#111';
+  };
+}
+/* 3) 심사결과 총괄표 (가로, 20팀씩 + 위원 서명) */
+function summaryPages(){
+  const rows = ranking(), AW = computeAwards(rows), js = judges();
+  const cols = [{h:'순위',w:60},{h:'수상',w:80},{h:'순번',w:60},{h:'대학',w:150},{h:'팀명',w:170},{h:'프로젝트명',w:380,a:'left'}, ...js.map(j=>({h:j.name,w:86})),{h:'평균',w:96},{h:'시상금',w:120,a:'right'}];
+  const pz = prize();
+  const data = rows.map(r => { const aw = AW[r.t.no]; const a = aw ? aw.award : '';
+    return {v:[r.rank??'', aw&&aw.excluded?'제외':a, r.t.no, r.t.univ||'', teamLabel(r.t), r.t.work||'', ...r.ss.map(s=>s&&(s1ok(s)||s2ok(s))?totalOf(s):''), fmt1(r.avg), pz[a]?pz[a].toLocaleString('ko-KR'):''], bold: a==='대상', fill: a==='대상' ? '#E8F5EE' : null}; });
+  const parts = chunk(data, 18, 13);
+  return parts.map((rs, pi) => (ctx, W, H) => tablePage(ctx, W, H, { title:`${evTitle()} 심사결과 총괄표${draftMark()}`, sub:`참가 ${teams().length}팀 · 심사위원 ${js.length}명 평균 · 동점 시 ③→⑥→①→② 평균 순`, right: dateKo(), cols, rows:rs, page:`${pi+1}/${parts.length}`,
+    after: pi===parts.length-1 ? (c,L,R,y) => { c.font = `400 19px ${PDF_FONT}`; c.textAlign='left'; c.fillText('위와 같이 심사 결과를 확정합니다.', L, y + 6); js.forEach((j,k) => signLine(c, L, y + 56 + k*48, `심사위원 ${k+1}`, j)); } : null }));
+}
+
+/* 4) 상장 (A4 세로, 학생 1명당 1장) */
+const CERT_W = 1653, CERT_H = 2337, CS = 200/72;
+const CERT_FONTS = {'나눔명조':'"Nanum Myeongjo",serif', '고운바탕':'"Gowun Batang",serif', '고딕':'"Pretendard Variable",Pretendard,sans-serif'};
+const certFam = () => CERT_FONTS[($('#certFont')||{}).value] || CERT_FONTS['나눔명조'];
+let sealP = null;
+/* 직인 이미지는 페이지 파일이 아니라 관리자만 읽을 수 있는 저장소 문서(private/seal)에 둠 */
+function loadSeal(){ if (!sealP) sealP = (async () => { const snap = await S.db.doc('private/seal').get(); const u = snap.exists ? String((snap.data()||{}).dataUrl||'') : '';
+  if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u)) throw new Error('seal');
+  return await new Promise((res,rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('seal')); im.src = u; }); })().catch(e => { sealP = null; throw e; }); return sealP; }
+function certAll(){
+  const rows = ranking(), AW = computeAwards(rows), out = [];
+  const ts = rows.filter(r => AW[r.t.no] && AWARDS.includes(AW[r.t.no].award))
+    .sort((a,b) => AWARDS.indexOf(AW[a.t.no].award) - AWARDS.indexOf(AW[b.t.no].award) || a.rank - b.rank);
+  ts.forEach((r, ti) => { const ms = members(r.t).length ? members(r.t) : [{name: teamLabel(r.t)}];
+    ms.forEach(m => out.push({t:r.t, ti, award:AW[r.t.no].award, name:m.name, dept:m.dept||r.t.dept||''})); });
+  return out;
+}
+function certFilter(list){
+  const aw = [...document.querySelectorAll('[data-certaw]')].filter(x=>x.checked).map(x=>x.value), no = ($('#certTeam')||{}).value || '', u = ($('#certUniv')||{}).value || '';
+  const start = Math.max(1, parseInt(($('#certStart')||{}).value,10) || 1), per = ($('#certPer')||{}).value === 'person';
+  return list.map((c,i) => ({...c, no: String(start + (per ? i : c.ti)).padStart(3,'0')})).filter(c => aw.includes(c.award) && (!no || c.t.no===no) && (!u || c.t.univ===u));
+}
+const certTitle = a => { const el = document.querySelector(`[data-certname="${a}"]`); return (el && el.value.trim()) || a; };
+function certPage(c, seal, border){
+  return (ctx) => {
+    const P = v => v*CS, fam = certFam();
+    const font = (sz, w) => { ctx.font = `${w||700} ${P(sz)}px ${fam}`; };
+    const spread = (text, x0, x1, y) => { const ch = [...text], ws = ch.map(k=>ctx.measureText(k).width), gap = ch.length>1 ? (P(x1)-P(x0)-sum(ws))/(ch.length-1) : 0; let x = P(x0); ch.forEach((k,i)=>{ ctx.fillText(k, x, P(y)); x += ws[i] + gap; }); };
+    ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    if (border){ ctx.strokeStyle = '#7A6A3A'; ctx.lineWidth = P(3); ctx.strokeRect(P(28),P(28),P(539),P(786)); ctx.lineWidth = P(.8); ctx.strokeRect(P(36),P(36),P(523),P(770)); ctx.strokeStyle = '#000'; }
+    font(14, 400); ctx.fillText(`제 ${(C().certPrefix || (evYear()+'-AION-'))}${c.no} 호`, P(80), P(100));
+    font(40, 800); spread('상장', 220, 375, 170);
+    font(28, 800); ctx.fillText(certTitle(c.award), P(80), P(240));
+    const rows = [['소속', `${c.t.univ||''} ${c.dept||''}`.trim()], ['팀명', teamLabel(c.t)], ['프로젝트명', c.t.work||''], ['성명', c.name]];
+    let y = 300;
+    rows.forEach(([lab, val]) => { font(15, 700); if ([...lab].length >= 4) ctx.fillText(lab, P(190), P(y)); else spread(lab, 190, 252, y);
+      ctx.fillText(':', P(262), P(y)); const ls = wrapLines(ctx, val, P(250)); ls.forEach((l,k) => ctx.fillText(l, P(278), P(y + k*19))); y += (ls.length-1)*19 + 24; });
+    const by = Math.max(440, y + 34); font(21, 700);
+    const body = `위 사람은 ${C().certEvent || evTitle()}에서 위와 같이 우수한 성적을 거두었으므로 이 상장을 수여합니다.`;
+    wrapLines(ctx, body, P(430)).forEach((l,k,arr) => { if (k < arr.length-1) spread(l, 82, 512, by + k*36); else ctx.fillText(l, P(82), P(by + k*36)); });
+    font(18, 700); ctx.textAlign = 'center'; ctx.fillText(dateKo(), P(297.5), P(Math.max(620, by + 175))); ctx.textAlign = 'left';
+    font(26, 800); const iss = issuer(); spread(iss, iss.length > 10 ? 110 : 155, iss.length > 10 ? 480 : 440, 690);
+    if (seal){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(seal, P(395), P(657), P(83), P(80)); ctx.restore(); }
+  };
+}
+
+/* ================= 출력 화면 ================= */
+function renderPrint(app){
+  const js = judges(), all = certAll(), P = progress();
+  const cnt = a => { const s = all.filter(c=>c.award===a); return `${new Set(s.map(c=>c.t.no)).size}팀 · ${s.length}장`; };
+  app.innerHTML = `
+    <h1>심사표 · 상장 출력</h1>
+    <p class="lead">A4 PDF로 만들어 내려받습니다. ${lock2() ? '<b>최종 마감</b>되어 확정본으로 출력됩니다.' : '최종 마감 전에는 제목에 <b>(가출력)</b>이 붙고, 상장은 최종 마감 후에 출력됩니다.'} <span class="num">1단계 ${P.g1}/${P.n} · 2단계 ${P.g2}/${P.n}</span></p>
+    <section class="panel section"><h2>심사표</h2>
+      <div class="formgrid">
+        <div class="field"><label for="pdfJudge">① 위원별 종합 심사표 (가로, 전체 팀 한 표 + 서명란)</label><div class="row"><select id="pdfJudge" class="grow">${js.map(j=>`<option value="${esc(j.id)}">${esc(j.name)} (${esc(j.type||'')})</option>`).join('')}</select><button class="btn primary" type="button" data-pdf="jsum">PDF</button></div></div>
+        <div class="field"><label for="pdfTeam">② 팀별 개인 심사표 (세로, 위원 × 팀 1장)</label><div class="row"><select id="pdfTeam" class="grow"><option value="">전체 팀</option>${teams().map(t=>`<option value="${esc(t.no)}">${esc(t.no)} ${esc(teamLabel(t))}</option>`).join('')}</select>
+          <select id="pdfTeamJ" style="max-width:140px"><option value="">전체 위원</option>${js.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join('')}</select><button class="btn primary" type="button" data-pdf="team">PDF</button></div></div>
+        <div class="field"><label>③ 심사결과 총괄표 (순위·수상·위원별 점수 + 위원 3인 서명)</label><div class="row"><button class="btn primary" type="button" data-pdf="sum">총괄표 PDF</button><span id="pdfStatus" class="small muted"></span></div></div>
+      </div></section>
+    <section class="panel section"><div class="row"><h2 class="grow">상장</h2><span class="chip ${lock2()?'ok':'warn'}">${lock2()?'최종 마감됨':'최종 마감 전'}</span></div>
+      <p class="muted small" style="margin:0">수상팀 학생 1명당 1장. 상격 → 순위 순으로 번호를 매깁니다. 직인은 설정에 등록한 이미지(관리자만 열람)를 ‘직인 넣기’를 켤 때만 찍으며, 인쇄된 상장 용지에 출력할 때는 테두리를 끄세요.</p>
+      <div class="formgrid">
+        <div class="field"><label>상격 · 상장명 표기</label><div style="display:flex;flex-direction:column;gap:6px">${AWARDS.map(a=>`<div class="row" style="gap:8px"><label class="check" style="min-width:150px"><input type="checkbox" data-certaw value="${a}" id="cw_${a}" checked> ${a} <span class="num muted small">${cnt(a)}</span></label><input type="text" id="cn_${a}" data-certname="${a}" value="${a}" style="max-width:150px" aria-label="${a} 상장명"></div>`).join('')}</div></div>
+        <div class="field"><label for="certUniv">대학</label><select id="certUniv"><option value="">전체 대학</option>${[...new Set(teams().map(t=>t.univ).filter(Boolean))].map(u=>`<option>${esc(u)}</option>`).join('')}</select>
+          <label for="certTeam" style="margin-top:8px">팀</label><select id="certTeam"><option value="">전체 팀</option>${teams().map(t=>`<option value="${esc(t.no)}">${esc(t.no)} ${esc(teamLabel(t))}</option>`).join('')}</select></div>
+        <div class="field"><label for="certStart">시작 번호</label><input type="number" id="certStart" value="1" min="1">
+          <label for="certPer" style="margin-top:8px">번호 방식</label><select id="certPer"><option value="team">팀마다 1개 (같은 팀은 같은 번호)</option><option value="person">학생마다 1개</option></select>
+          <label for="certFont" style="margin-top:8px">글꼴</label><select id="certFont"><option>나눔명조</option><option>고운바탕</option><option>고딕</option></select>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="certSeal"> 직인 넣기</label><label class="check"><input type="checkbox" id="certBorder"> 테두리 넣기 (일반 용지)</label></div>
+      </div>
+      <div class="row"><button class="btn primary" type="button" data-pdf="cert" ${lock2()?'':'disabled'}>상장 PDF</button><button class="btn" type="button" id="certPreview">견본 1장 PDF</button><button class="btn" type="button" id="certMerge">메일머지용 엑셀</button>
+        <span id="certStatus" class="num small muted" data-refresh></span></div></section>`;
+  const upd = () => { const st = $('#certStatus'); if (st) st.textContent = `선택 ${certFilter(certAll()).length}장 / 전체 ${all.length}장`; };
+  $('#certStatus').addEventListener('change', upd);
+  app.querySelectorAll('[data-certaw],#certTeam,#certUniv').forEach(el => el.addEventListener('change', upd)); upd();
+  const certText = list => list.map(c => [c.name, c.dept, c.t.univ, c.t.work, teamLabel(c.t), certTitle(c.award)].join('')).join('') + '제호상장소속팀명프로젝트성:위사람은에서와같이우수한성적을거두었으므로이수여합니다년월일' + evTitle() + issuer() + '0123456789-';
+  const runCert = async list => { if (!list.length){ toast('조건에 맞는 상장이 없습니다'); return; }
+    let seal = null; if ($('#certSeal').checked){ try { seal = await loadSeal(); } catch(e){ toast('직인 이미지를 불러오지 못해 직인 없이 만듭니다'); } }
+    const border = $('#certBorder').checked;
+    await makePdf(list.map(c => certPage(c, seal, border)), `${evYear()}_AION_상장_${list.length}장.pdf`, {w:CERT_W, h:CERT_H, fam:certFam(), text:certText(list)}); };
+  app.querySelectorAll('[data-pdf]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.pdf;
+    if (k==='jsum'){ const j = judge($('#pdfJudge').value); if (!j) return; await makePdf(judgePages(j), `${evYear()}_AION_심사표_위원별_${j.name}.pdf`, {landscape:true, text: teams().map(t=>t.work+teamLabel(t)+t.univ).join('') + evTitle()}); }
+    if (k==='team'){ const no = $('#pdfTeam').value, jid = $('#pdfTeamJ').value; const pages = [];
+      teams().filter(t => !no || t.no===no).forEach(t => js.filter(j => !jid || j.id===jid).forEach(j => { if (scoreOf(j.id,t.no)) pages.push(teamSheetPage(t,j)); }));
+      await makePdf(pages, `${evYear()}_AION_심사표_팀별${no?'_'+no:''}.pdf`, {text: teams().map(t=>t.work+teamLabel(t)+t.univ+t.dept).join('') + CRIT.map(c=>c.name+c.pt).join('') + js.map(j=>j.name+j.org).join('')}); }
+    if (k==='sum') await makePdf(summaryPages(), `${evYear()}_AION_심사결과_총괄표.pdf`, {landscape:true, text: teams().map(t=>t.work+teamLabel(t)+t.univ).join('')});
+    if (k==='cert'){ if (!lock2()){ toast('설정에서 최종 마감한 뒤 출력하세요'); return; } await runCert(certFilter(certAll())); }
+  });
+  $('#certPreview').onclick = async () => { const list = certFilter(certAll()); const c = list[0] || {t:{no:'00', univ:'명지전문대학', dept:'○○학과', team:'견본팀', work:'견본 프로젝트명'}, ti:0, award:'대상', name:'홍길동', dept:'○○학과', no:'001'};
+    await runCert([c]); };
+  $('#certMerge').onclick = async () => { if (!window.XLSX) return; const list = certFilter(certAll()); if (!list.length){ toast('조건에 맞는 상장이 없습니다'); return; }
+    const rows = [['번호','상장명','성명','대학','학과','팀명','프로젝트명','순번']]; list.forEach(c => rows.push([c.no, certTitle(c.award), c.name, c.t.univ||'', c.dept, teamLabel(c.t), c.t.work||'', c.t.no]));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '상장');
+    if (await saveFile(`${evYear()}_AION_상장_메일머지.xlsx`, new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))) toast('메일머지용 엑셀을 저장했습니다'); };
+}
+
+/* ================= 설정 ================= */
+const HEAD_MAP = {no:/^(순번|번호|발표\s*순서|발표순번|팀\s*번호|no)$/i, univ:/^(대학|학교|소속\s*대학)$/, dept:/^(학과|전공|소속\s*학과)$/, team:/^팀\s*명$/, work:/^(프로젝트\s*명|과제\s*명|작품\s*명|프로젝트)$/, field:/^(분야|희망\s*분야|지원\s*분야)$/, names:/^(팀원|팀원\s*명단|성명|이름)$/, links:/^(결과물|링크|결과물\s*링크|URL)$/i};
+function parseRoster(aoa){
+  const hi = aoa.findIndex(r => r.some(c => /^팀\s*명$/.test(String(c||'').trim())));
+  if (hi < 0) throw new Error('첫 줄 근처에 ‘팀명’ 열 제목이 있어야 합니다');
+  const col = {}; aoa[hi].forEach((c,i) => { const s = String(c||'').trim(); for (const [k,re] of Object.entries(HEAD_MAP)) if (re.test(s) && col[k]==null) col[k] = i; });
+  const byKey = new Map(); let auto = 0;
+  aoa.slice(hi+1).forEach(r => { const g = k => col[k]==null ? '' : String(r[col[k]] ?? '').trim(); if (!g('team') && !g('names')) return;
+    let no = g('no').replace(/\D/g,''); const k = no || g('team'); if (!byKey.has(k)) byKey.set(k, {no, univ:g('univ'), dept:g('dept'), team:g('team'), work:g('work'), field:g('field'), links:g('links'), members:[]});
+    const t = byKey.get(k); ['univ','dept','team','work','field','links'].forEach(f => { if (!t[f] && g(f)) t[f] = g(f); });
+    g('names').split(/[,，、;\n]/).map(x=>x.trim()).filter(Boolean).forEach(x => { const m = x.match(/^(.+?)\s*\((.+)\)$/); const name = (m?m[1]:x).replace(/\s*\(팀장\)|팀장/g,'').trim(); if (name) t.members.push({name, dept: m && !/팀장/.test(m[2]) ? m[2].trim() : (g('dept')||t.dept)}); }); });
+  const list = [...byKey.values()];
+  list.forEach(t => { if (!t.no) t.no = String(++auto); }); auto = 0;
+  list.forEach(t => t.no = String(parseInt(t.no,10) || ++auto).padStart(2,'0'));
+  return list;
+}
+function parseMembers(text, dept){ return String(text||'').split(/[,，、;]/).map(x=>x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.+?)\s*\((.+)\)$/); return {name:(m?m[1]:x).trim(), dept: m ? m[2].trim() : dept||''}; }); }
+async function writeTeams(list, replace){
+  const st = $('#rosterStatus'); let ok = 0, fail = 0; S.dirtySetup = false;
+  if (replace){ for (const t of teams()){ if (!list.some(x=>x.no===t.no)){ try { await S.db.doc('teams/'+t.no).delete(); } catch(e){} } } }
+  for (const t of list){ try { await S.db.doc('teams/'+t.no).set(t); ok++; } catch(e){ fail++; } if (st) st.textContent = `저장 중 ${ok+fail} / ${list.length}`; }
+  toast(`${ok}팀 저장${fail?`, ${fail}팀 실패`:''} · 팀원 ${sum(list.map(t=>t.members.length))}명`); if (st) st.textContent = '';
+}
+function renderSetup(app){
+  const js = judges(), ts = teams(), q = quota(), pz = prize(), nMem = sum(ts.map(t=>members(t).length));
+  const arm = (btn, text, msg) => { if (btn.dataset.armed) return true; btn.dataset.armed = '1'; const old = btn.textContent; btn.textContent = text; toast(msg); setTimeout(()=>{ if (btn.isConnected){ delete btn.dataset.armed; btn.textContent = old; } }, 5000); return false; };
+  const upd = async (patch, msg) => { S.dirtySetup = false; try { await S.db.doc('config/main').update(patch); toast(msg); } catch(e){ toast('저장하지 못했습니다'); } };
+  app.innerHTML = `
+    <div class="row"><h1 class="grow">설정</h1><a class="web-only" href="#pw">관리자 비밀번호 변경</a></div><p class="lead">행사 정보, 심사 단계, 수상 정원, 심사위원, 참가팀 명단을 관리합니다. 바꾼 내용은 모든 심사위원 화면에 바로 반영됩니다.</p>
+    <section class="panel section"><div class="row"><h2 class="grow">심사 단계</h2><span class="chip s1">${esc(stageLabel())}</span></div>
+      <div class="tablebox"><table><thead><tr><th>단계</th><th>내용</th><th class="n">제출</th><th>상태</th><th>조작</th></tr></thead><tbody>
+        <tr><td><span class="chip s1">1단계</span></td><td>서면 사전평가 ①~⑤ (12.14~12.16)</td><td class="n">${progress().g1}/${progress().n}</td><td>${lock1()?'<span class="chip ok">마감</span>':'<span class="chip warn">입력 중</span>'}</td><td><button class="btn ${lock1()?'':'primary'}" id="lk1" type="button" ${lock2()?'disabled':''}>${lock1()?'마감 해제':'1단계 마감'}</button></td></tr>
+        <tr><td><span class="chip s2">2단계</span></td><td>본선 발표·시연 ⑥ (12.18, 팀당 5분)</td><td class="n">${progress().g2}/${progress().n}</td><td>${!open2()?'<span class="chip todo">닫힘</span>':lock2()?'<span class="chip ok">마감</span>':'<span class="chip warn">입력 중</span>'}</td><td><button class="btn ${open2()?'':'primary'}" id="op2" type="button" ${lock2()?'disabled':''}>${open2()?'2단계 닫기':'2단계 열기'}</button></td></tr>
+        <tr><td><b>최종</b></td><td>순위·수상 확정, 상장 출력 가능</td><td></td><td>${lock2()?'<span class="chip ok">최종 마감</span>':'<span class="chip todo">–</span>'}</td><td><button class="btn ${lock2()?'':'primary'}" id="lk2" type="button">${lock2()?'최종 마감 해제':'최종 마감'}</button></td></tr>
+      </tbody></table></div><p class="small muted" style="margin:0">버튼을 한 번 누르면 확인 버튼으로 바뀌고, 5초 안에 한 번 더 눌러야 적용됩니다. 마감된 단계는 위원이 고칠 수 없습니다.</p>
+      <label class="check"><input type="checkbox" id="exAbs" ${C().excludeAbsent?'checked':''}> 위원 모두가 ‘본선 발표 불참’으로 처리한 팀은 순위·수상에서 제외</label></section>
+    <section class="panel section"><h2>행사 정보</h2>
+      <div class="formgrid">
+        <div class="field"><label for="evT">대회명 (화면·심사표 제목)</label><input type="text" id="evT" value="${esc(evTitle())}"></div>
+        <div class="field"><label for="evY">연도</label><input type="number" id="evY" value="${evYear()}"></div>
+        <div class="field"><label for="evD">시상일 (상장·심사표 날짜)</label><input type="date" id="evD" value="${evDate()}"></div>
+        <div class="field"><label for="evI">상장 수여자</label><input type="text" id="evI" value="${esc(issuer())}"></div>
+        <div class="field"><label for="evE">상장 본문 대회명</label><input type="text" id="evE" value="${esc(C().certEvent || evTitle())}"></div>
+        <div class="field"><label for="evP">상장 번호 앞부분 (제 ○○001 호)</label><input type="text" id="evP" value="${esc(C().certPrefix || (evYear()+'-AION-'))}"></div>
+      </div><div><button class="btn primary" id="saveEv" type="button">행사 정보 저장</button></div></section>
+    <section class="panel section"><h2>수상 정원 · 시상금</h2>
+      <div class="tablebox"><table><thead><tr><th>구분</th><th>정원(팀)</th><th>시상금(팀당, 원)</th><th class="n">총계</th></tr></thead><tbody>
+      ${AWARDS.map(a=>`<tr><td><b>${a}</b></td><td><input type="number" min="0" max="${a==='대상'?1:99}" id="q_${a}" value="${q[a]}" style="width:90px"></td><td><input type="number" min="0" step="10000" id="p_${a}" value="${pz[a]}" style="width:150px"></td><td class="n" id="pt_${a}"></td></tr>`).join('')}
+      <tr><td><b>계</b></td><td class="num" id="qSum"></td><td></td><td class="n" id="pSum"></td></tr></tbody></table></div>
+      <div class="row"><button class="btn primary" id="saveQ" type="button">정원·시상금 저장</button><span class="small muted">참가 ${ts.length}팀</span></div></section>
+    <section class="panel section"><h2>심사위원 · 본인 인증</h2>
+      <p class="muted small web-only" style="margin:0">위원은 이 주소에서 <b>성명과 전화번호</b>로 로그인합니다(claude.ai 계정 불필요). 전화번호는 서버에 암호화(bcrypt)된 값만 저장되어 등록 후에는 보이지 않습니다. 바꾸려면 새 번호를 넣고 저장하세요. 번호를 바꾸면 그 위원의 기존 로그인은 끊깁니다.</p>
+      <p class="muted small cl-only" style="margin:0">위원은 <b>성명과 전화번호</b>로 로그인합니다. 전화번호는 저장하지 않고 확인용 암호값만 저장하므로 등록 후에는 보이지 않습니다. 바꾸려면 새 번호를 넣고 저장하세요. 위원은 claude.ai 계정으로 이 페이지에 <b>Contributor(참여)</b> 권한으로 초대한 뒤, 계정을 연결하세요. <b>외부 위원(Gmail 등)</b>은 검색되지 않으니, 위원이 본인 계정으로 페이지를 열어 성명·전화번호로 로그인하면 오른쪽 칸에 <b>‘연결 요청’</b>이 뜹니다. 위원에게 확인한 뒤 <b>승인</b>을 누르세요. 같은 조직 계정은 이름으로 찾아 바로 연결할 수도 있습니다. 연결된 계정 + 성명·전화번호가 모두 맞아야 채점할 수 있고, 점수는 그 계정의 문서에만 저장됩니다.</p>
+      <div class="tablebox"><table><thead><tr><th>구분</th><th>성명</th><th>소속</th><th>전화번호 (인증용)</th><th>상태</th><th class="cl-only">claude.ai 계정 연결</th><th></th></tr></thead><tbody>
+      ${js.map((j,i)=>`<tr><td><select id="jt${i}" style="width:90px"><option ${j.type==='외부'?'selected':''}>외부</option><option ${j.type==='내부'?'selected':''}>내부</option></select></td><td><input type="text" id="jn${i}" value="${esc(j.name)}"></td><td><input type="text" id="jo${i}" value="${esc(j.org||'')}"></td>
+        <td><input type="text" id="jp${i}" inputmode="tel" placeholder="${j.phoneHash?'새 번호 입력 시 변경':'010-0000-0000'}"></td><td>${j.phoneHash?'<span class="chip ok">등록됨</span>':'<span class="chip bad">미등록</span>'}</td>
+        <td class="cl-only" style="min-width:230px">${j.uid ? `<span class="chip ok" data-uname="${esc(j.uid)}">연결됨</span> <button class="btn ghost" type="button" data-unbind="${i}">해제</button>` : `${(S.claims||[]).filter(c=>c.judgeId===j.id).map(c=>`<div class="row" style="gap:6px;margin-bottom:6px"><span class="chip warn">연결 요청</span><span class="small" data-cname="${esc(c.uid)}">확인 중</span><span class="small muted num">${esc(fmtTime(c.at))}</span><button class="btn primary" type="button" data-approve="${i}" data-cuid="${esc(c.uid)}">승인</button></div>`).join('')}<div class="row" style="gap:6px"><input type="text" data-usearch="${i}" placeholder="같은 조직 계정은 이름으로 찾기" style="max-width:200px"><span class="chip bad">미연결</span></div><div data-uhits="${i}" class="row" style="gap:6px;margin-top:6px"></div>`}</td>
+        <td><button class="btn ghost" type="button" data-jdel="${i}" ${Object.keys(S.scores).some(k=>k.startsWith(j.id+'__'))?'disabled title="점수가 있는 위원은 삭제할 수 없습니다"':''}>삭제</button></td></tr>`).join('')}
+      </tbody></table></div><div class="row"><button class="btn primary" id="saveJ" type="button">심사위원 저장</button><button class="btn" id="addJ" type="button">위원 추가</button></div></section>
+    <section class="panel section"><div class="row"><h2 class="grow">참가팀 명단</h2><span class="chip ${ts.length===40?'ok':'todo'}">${ts.length}팀 · ${nMem}명</span></div>
+      <p class="muted small" style="margin:0">엑셀 파일을 올리거나, 엑셀에서 표를 복사해 붙여 넣으세요. 열 제목: <b>순번 · 대학 · 학과 · 팀명 · 프로젝트명 · 분야 · 팀원 · 결과물</b> (팀명 필수). 팀원은 한 칸에 쉼표로 적거나(학과가 다르면 <span class="num">홍길동(경영학과)</span>), 학생 한 명당 한 줄로 적어도 됩니다(같은 순번·팀명끼리 묶음).</p>
+      <div class="row"><button class="btn" id="tpl" type="button">명단 양식 엑셀 받기</button><label class="btn" for="rosterFile" style="display:inline-flex;align-items:center">엑셀 파일 올리기</label><input type="file" id="rosterFile" accept=".xlsx,.xls,.csv" hidden></div>
+      <textarea id="rosterPaste" rows="4" placeholder="순번	대학	학과	팀명	프로젝트명	분야	팀원&#10;01	명지전문대학	컴퓨터공학과	드라일러	스마트 우산 건조기	생성형 AI	차호용, 이윤섭, 윤수민(전기과)"></textarea>
+      <div class="row"><button class="btn" id="pasteGo" type="button">붙여 넣은 내용 확인</button><label class="check"><input type="checkbox" id="replace" checked> 목록에 없는 기존 팀은 지우기</label><span id="rosterStatus" class="small muted"></span></div>
+      <div id="rosterPreview"></div>
+      <div class="tablebox"><table><thead><tr><th>순번</th><th>대학</th><th>학과</th><th>팀명</th><th>프로젝트명</th><th>분야</th><th>팀원 (쉼표 구분, 학과 다르면 이름(학과))</th><th>결과물 링크</th></tr></thead><tbody>
+      ${ts.map(t=>`<tr><td class="num">${esc(t.no)}</td>${['univ','dept','team','work','field'].map(f=>`<td><input type="text" data-no="${esc(t.no)}" data-f="${f}" value="${esc(t[f]||'')}" aria-label="${esc(t.no)} ${f}"></td>`).join('')}
+        <td><input type="text" data-no="${esc(t.no)}" data-f="members" value="${esc(memText(t))}" style="min-width:260px"></td><td><input type="text" data-no="${esc(t.no)}" data-f="links" value="${esc(t.links||'')}"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">등록된 팀이 없습니다.</td></tr>'}
+      </tbody></table></div><p class="small muted" style="margin:0">칸에서 나가면 자동 저장됩니다.</p></section>
+    <section class="panel section"><div class="row"><h2 class="grow">상장 직인</h2><span class="chip todo" id="sealState">확인 중</span></div>
+      <p class="muted small" style="margin:0">직인 이미지는 페이지 파일로 공개하지 않고 <b>관리자만 읽을 수 있는 저장 공간</b>에 둡니다. 위원·열람자는 볼 수 없습니다. PNG 또는 JPEG, 400KB 이하.</p>
+      <div class="row"><label class="btn" for="sealFile" style="display:inline-flex;align-items:center">직인 이미지 올리기</label><input type="file" id="sealFile" accept="image/png,image/jpeg" hidden><button class="btn danger" id="sealDel" type="button">직인 삭제</button></div></section>
+    <section class="panel section"><h2>보안 점검</h2><div id="secList" class="small"></div></section>
+    <section class="panel section"><h2>점수 초기화</h2>
+      <p class="muted small" style="margin:0">시험 입력을 지울 때 씁니다. 지운 점수는 되살릴 수 없으니 먼저 집계 화면에서 엑셀로 받아 두세요. ${lock1()||lock2()?'<b>마감 중에는 초기화할 수 없습니다.</b>':''}</p>
+      <div class="row">${js.map(j=>{ const n = Object.keys(S.scores).filter(k=>k.startsWith(j.id+'__')).length; return `<button class="btn danger" type="button" data-reset="${esc(j.id)}" ${n&&!lock1()&&!lock2()?'':'disabled'}>${esc(j.name)} ${n}건</button>`; }).join('')}
+        <button class="btn danger" type="button" data-reset="*" ${Object.keys(S.scores).length&&!lock1()&&!lock2()?'':'disabled'}>전체 ${Object.keys(S.scores).length}건</button><span id="resetStatus" class="small muted"></span></div></section>`;
+
+  app.addEventListener('input', e => { if (e.target.closest('#rosterPaste')) return; S.dirtySetup = true; });
+  /* 단계 */
+  $('#lk1').onclick = e => { const b = e.target; if (!arm(b, lock1()?'해제 확인':'1단계 마감 확인', lock1()?'한 번 더 누르면 1단계 마감을 해제합니다':`한 번 더 누르면 1단계를 마감합니다 (제출 ${progress().g1}/${progress().n})`)) return; upd({lock1: !lock1()}, lock1()?'1단계 마감을 해제했습니다':'1단계를 마감했습니다'); };
+  $('#op2').onclick = e => { const b = e.target; if (!arm(b, open2()?'닫기 확인':'열기 확인', open2()?'한 번 더 누르면 2단계 입력을 닫습니다':'한 번 더 누르면 위원이 2단계(⑥) 점수를 입력할 수 있습니다')) return; upd({open2: !open2()}, open2()?'2단계 입력을 닫았습니다':'2단계 입력을 열었습니다'); };
+  $('#lk2').onclick = e => { const b = e.target, miss = progress().n*2 - progress().g1 - progress().g2;
+    if (!arm(b, lock2()?'해제 확인':miss?`미제출 ${miss}건 · 그래도 마감`:'최종 마감 확인', lock2()?'한 번 더 누르면 최종 마감을 해제합니다':miss?`아직 들어오지 않은 단계 점수가 ${miss}건 있습니다. 그래도 마감하려면 한 번 더 누르세요`:'한 번 더 누르면 모든 단계를 마감하고 결과를 확정합니다')) return;
+    upd(lock2() ? {lock2:false} : {lock2:true, lock1:true}, lock2()?'최종 마감을 해제했습니다':'최종 마감했습니다. 상장을 출력할 수 있습니다'); };
+  $('#exAbs').onchange = e => upd({excludeAbsent: e.target.checked}, '저장했습니다');
+  /* 행사 */
+  $('#saveEv').onclick = () => { const y = parseInt($('#evY').value,10), d = $('#evD').value;
+    if (!(y>=2020&&y<=2100) || !/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('연도와 시상일을 확인하세요'); return; }
+    upd({title:$('#evT').value.trim()||'AI:ON 2026 경진대회', year:y, awardDate:d, issuer:$('#evI').value.trim()||'명지전문대학총장', certEvent:$('#evE').value.trim(), certPrefix:$('#evP').value.trim()}, '행사 정보를 저장했습니다'); };
+  /* 정원 */
+  const qCalc = () => { let n = 0, p = 0; AWARDS.forEach(a => { const qq = Math.max(0, parseInt($('#q_'+a).value,10)||0), pp = Math.max(0, parseInt($('#p_'+a).value,10)||0); n += qq; p += qq*pp; $('#pt_'+a).textContent = won(qq*pp); });
+    $('#qSum').textContent = `${n}팀`; $('#pSum').textContent = won(p); };
+  AWARDS.forEach(a => { $('#q_'+a).oninput = qCalc; $('#p_'+a).oninput = qCalc; }); qCalc();
+  $('#saveQ').onclick = () => { const quota = {}, prize = {}; AWARDS.forEach(a => { quota[a] = Math.max(0, parseInt($('#q_'+a).value,10)||0); prize[a] = Math.max(0, parseInt($('#p_'+a).value,10)||0); });
+    if (quota['대상'] > 1){ toast('대상은 1팀까지입니다'); return; } upd({quota, prize}, '수상 정원·시상금을 저장했습니다'); };
+  /* 위원 */
+  const readJudges = async () => { const next = []; let bad = 0;
+    for (let i = 0; i < js.length; i++){ const j = js[i], o = {...j, name:$('#jn'+i).value.trim()||j.name, org:$('#jo'+i).value.trim(), type:$('#jt'+i).value};
+      const raw = $('#jp'+i).value.trim(); if (raw){ const ph = phoneDigits(raw); if (ph.length<10||ph.length>11) bad++; else if (window.SB) o.phoneNew = ph; else o.phoneHash = await authHash(o.id, ph); } next.push(o); }
+    return {next, bad}; };
+  $('#saveJ').onclick = async () => { const {next, bad} = await readJudges(); if (bad){ toast(`전화번호 형식이 맞지 않는 칸이 ${bad}개 있습니다`); return; } upd({judges: next}, '심사위원을 저장했습니다'); };
+  $('#addJ').onclick = async () => { const {next} = await readJudges(); let n = 1; while (next.some(j=>j.id==='j'+n)) n++; next.push({id:'j'+n, name:'심사위원'+n, org:'', type:'외부'}); upd({judges: next}, '위원 칸을 추가했습니다'); };
+  app.querySelectorAll('[data-jdel]').forEach(b => b.onclick = () => { const i = +b.dataset.jdel; if (!arm(b, '삭제 확인', `한 번 더 누르면 ${js[i].name} 위원을 지웁니다`)) return; upd({judges: js.filter((_,k)=>k!==i)}, '위원을 지웠습니다'); });
+  /* 명단 */
+  $('#tpl').onclick = async () => { if (!window.XLSX) return; const rows = [['순번','대학','학과','팀명','프로젝트명','분야','팀원','결과물'], ['01','명지전문대학','컴퓨터공학과','(팀명)','(프로젝트명)','AI 기반 웹·앱 개발','홍길동, 김철수(전자공학과)','https://...']];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '참가팀 명단'); if (await saveFile('AION_참가팀_명단_양식.xlsx', new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))) toast('양식을 저장했습니다'); };
+  const preview = list => { S.pending = list; const univ = {}; list.forEach(t => univ[t.univ||'(대학 없음)'] = (univ[t.univ||'(대학 없음)']||0)+1);
+    const dup = list.map(t=>t.no).filter((n,i,a)=>a.indexOf(n)!==i);
+    $('#rosterPreview').innerHTML = `<div class="panel section" style="background:var(--sunk)"><b>${list.length}팀 · ${sum(list.map(t=>t.members.length))}명을 읽었습니다.</b><span class="small">${Object.entries(univ).map(([u,n])=>`${esc(u)} ${n}팀`).join(' · ')}</span>
+      ${dup.length?`<span class="chip bad">순번 중복: ${esc(dup.join(', '))}</span>`:''}${list.filter(t=>!t.members.length).length?`<span class="chip warn">팀원 없는 팀 ${list.filter(t=>!t.members.length).length}개</span>`:''}
+      <div class="tablebox"><table><thead><tr><th>순번</th><th>대학</th><th>팀명</th><th>프로젝트명</th><th class="n">인원</th></tr></thead><tbody>${list.slice(0,8).map(t=>`<tr><td class="num">${esc(t.no)}</td><td>${esc(t.univ)}</td><td>${esc(t.team)}</td><td>${esc(t.work)}</td><td class="n">${t.members.length}</td></tr>`).join('')}${list.length>8?`<tr><td colspan="5" class="muted">… 외 ${list.length-8}팀</td></tr>`:''}</tbody></table></div>
+      <div class="row"><button class="btn primary" id="rosterSave" type="button" ${dup.length?'disabled':''}>이 명단으로 저장</button></div></div>`;
+    $('#rosterSave').onclick = async e => { if (!arm(e.target, '저장 확인', $('#replace').checked ? '한 번 더 누르면 저장하고, 목록에 없는 기존 팀은 지웁니다' : '한 번 더 누르면 저장합니다')) return; await writeTeams(S.pending, $('#replace').checked); S.pending = null; $('#rosterPreview').innerHTML = ''; }; };
+  $('#rosterFile').onchange = async e => { const f = e.target.files[0]; if (!f || !window.XLSX) return;
+    try { const wb = XLSX.read(await f.arrayBuffer(), {type:'array'}); const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''}); preview(parseRoster(aoa)); } catch(err){ toast('명단을 읽지 못했습니다: ' + (err.message||err)); } e.target.value = ''; };
+  $('#pasteGo').onclick = () => { const txt = $('#rosterPaste').value.trim(); if (!txt) return; try { preview(parseRoster(txt.split(/\r?\n/).map(l => l.split('\t')))); } catch(err){ toast(err.message||'명단을 읽지 못했습니다'); } };
+  app.querySelectorAll('input[data-f]').forEach(inp => inp.addEventListener('change', async () => { const t = S.teams[inp.dataset.no]; if (!t) return;
+    const v = inp.dataset.f==='members' ? parseMembers(inp.value, t.dept) : inp.value.trim();
+    try { S.dirtySetup = false; await S.db.doc('teams/'+t.no).update({[inp.dataset.f]: v}); toast(`${t.no}번 팀 저장`); } catch(e){ toast('저장하지 못했습니다'); } }));
+  /* 계정 연결: 이름·이메일로 검색해 위원과 claude.ai 계정을 묶음 (저장은 계정 id만) */
+  if (S.user && S.user.profiles){ const ids = js.map(j=>j.uid).filter(Boolean);
+    if (ids.length) S.user.profiles(ids).then(ps => ids.forEach(id => app.querySelectorAll(`[data-uname="${CSS.escape(id)}"]`).forEach(el => el.textContent = '연결됨 · ' + ((ps[id]||{}).name || '이름 확인 불가'))));}
+  const setUid = async (i, uid) => { if (uid && js.some((x,k)=>k!==i && x.uid===uid)){ toast('이미 다른 위원에게 연결된 계정입니다'); return; }
+    await upd({judges: js.map((x,k) => k===i ? (uid ? {...x, uid} : (({uid, ...rest}) => rest)(x)) : x)}, uid ? `${js[i].name} 위원 계정을 연결했습니다` : `${js[i].name} 위원 계정 연결을 해제했습니다`); };
+  let sT; app.querySelectorAll('[data-usearch]').forEach(inp => inp.addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(async () => {
+    const i = +inp.dataset.usearch, box = app.querySelector(`[data-uhits="${i}"]`); box.textContent = '';
+    if (!S.user || !S.user.search){ box.textContent = '이 화면에서는 계정 검색을 쓸 수 없습니다'; return; }
+    let hits = []; try { const r = await S.user.search(inp.value.trim()); hits = Array.isArray(r) ? r : (r && (r.results || r.hits)) || []; } catch(e){}
+    if (!hits.length){ box.textContent = '찾은 계정이 없습니다 (먼저 페이지에 초대하세요)'; return; }
+    hits.slice(0,6).forEach(h => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = (h.name || '이름 없음') + (h.email ? ' · ' + h.email : '') + (h.guest ? ' (게스트)' : '');
+      b.onclick = () => { if (!arm(b, '연결 확인', `한 번 더 누르면 ${js[i].name} 위원과 이 계정을 연결합니다`)) return; setUid(i, h.id); }; box.appendChild(b); });
+  }, 300); }));
+  { const cu = (S.claims||[]).map(c=>c.uid); if (cu.length && S.user && S.user.profiles) S.user.profiles(cu).then(ps => cu.forEach(id => app.querySelectorAll(`[data-cname="${CSS.escape(id)}"]`).forEach(el => { const p = ps[id]||{}; el.textContent = (p.name || '이름 확인 불가') + (p.guest ? ' (외부 게스트)' : ''); })));
+    else app.querySelectorAll('[data-cname]').forEach(el => el.textContent = '요청 계정'); }
+  app.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => { const i = +b.dataset.approve;
+    if (!arm(b, '승인 확인', `한 번 더 누르면 이 계정을 ${js[i].name} 위원으로 연결합니다. 본인 요청인지 먼저 확인하세요`)) return; setUid(i, b.dataset.cuid); });
+  app.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => { const i = +b.dataset.unbind;
+    if (!arm(b, '해제 확인', Object.keys(S.scores).some(k=>k.startsWith(js[i].id+'__')) ? '이 위원의 점수는 계정을 다시 연결할 때까지 집계에서 빠집니다. 한 번 더 누르면 해제합니다' : '한 번 더 누르면 연결을 해제합니다')) return; setUid(i, null); });
+  /* 직인 */
+  sealP = null; loadSeal().then(() => { const e = $('#sealState'); if (e){ e.textContent = '등록됨'; e.className = 'chip ok'; } }, () => { const e = $('#sealState'); if (e){ e.textContent = '미등록'; e.className = 'chip warn'; } });
+  $('#sealFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\/(png|jpeg)$/.test(f.type) || f.size > 400*1024){ toast('PNG·JPEG 400KB 이하만 올릴 수 있습니다'); return; }
+    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    try { await S.db.doc('private/seal').set({dataUrl:url, at:new Date().toISOString()}); sealP = null; toast('직인을 등록했습니다'); render(); } catch(err){ toast('직인을 저장하지 못했습니다'); } };
+  $('#sealDel').onclick = async e => { if (!arm(e.target, '삭제 확인', '한 번 더 누르면 직인 이미지를 지웁니다')) return; try { await S.db.doc('private/seal').delete(); sealP = null; toast('직인을 지웠습니다'); render(); } catch(err){ toast('지우지 못했습니다'); } };
+  /* 보안 점검 목록 */
+  { const ok = (c, t) => `<li><span class="chip ${c?'ok':'bad'}">${c?'정상':'조치 필요'}</span> ${t}</li>`;
+    const nPhone = js.filter(j=>j.phoneHash).length, nUid = js.filter(j=>j.uid).length, oldHash = window.SB ? 0 : js.filter(j=>j.phoneHash && !String(j.phoneHash).startsWith('p2$')).length;
+    $('#secList').innerHTML = `<ul style="margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+      ${window.SB ? ok(true, '위원 로그인: 서버가 성명·전화번호를 확인하고, 한 기기에서 10분에 5회 틀리면 잠그며, 12시간 뒤 자동으로 로그아웃됩니다. 위원은 자기 점수만 읽고 쓸 수 있습니다') : ''}
+      ${window.SB ? '' : ok(nUid===js.length, `위원 계정 연결 ${nUid}/${js.length}명 — 연결된 계정만 자기 점수 문서를 쓸 수 있습니다`)}
+      ${ok(nPhone===js.length && !oldHash, `위원 전화번호 등록 ${nPhone}/${js.length}명 (암호화 방식 ${window.SB?'bcrypt':'PBKDF2'})${oldHash?` · 예전 방식 ${oldHash}명 재등록 필요`:''}`)}
+      ${(S.claims||[]).length ? `<li><span class="chip warn">확인</span> 승인 대기 중인 계정 연결 요청 ${S.claims.length}건 — 심사위원 표에서 승인하세요</li>` : ''}
+      ${ok(S.bad.length===0, `집계에서 뺀 점수 문서 ${S.bad.length}건 (형식 오류 또는 연결되지 않은 계정이 쓴 문서)`)}
+      <li class="web-only"><span class="chip todo">안내</span> 관리자 화면은 Supabase 관리자 계정으로만 열립니다. 위원에게는 이 주소와 ‘성명·전화번호 로그인’만 안내하세요.</li>
+      <li class="cl-only"><span class="chip todo">안내</span> 공유는 <b>위원 3명만 Contributor</b>로 초대하고, ‘링크가 있는 모든 사람’·조직 전체 공개는 쓰지 마세요. 위원에게 Editor 권한을 주면 관리자 화면이 열립니다.</li>
+      <li><span class="chip todo">안내</span> 학생 명단에는 이름·대학·학과만 있고 학번·연락처는 넣지 않았습니다. 행사 후 결과를 엑셀로 보관한 뒤 명단과 점수를 지우세요.</li></ul>`; }
+  /* 초기화 */
+  app.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => { if (lock1()||lock2()) return;
+    const jid = b.dataset.reset, keys = Object.keys(S.scores).filter(k => jid==='*' || k.startsWith(jid+'__'));
+    if (!arm(b, `${keys.length}건 삭제 확인`, '한 번 더 누르면 점수를 지웁니다. 되살릴 수 없습니다')) return;
+    const uids = jid==='*' ? Object.keys(S.raw||{}) : [(judge(jid)||{}).uid].filter(Boolean);
+    let ok = 0; for (const u of uids){ try { await S.db.doc('scores/'+u).delete(); ok++; } catch(e){} $('#resetStatus').textContent = `지우는 중 ${ok}/${uids.length}`; }
+    toast(`점수 ${keys.length}건을 지웠습니다`); });
+}
+
+/* ================= 시작 ================= */
+S.judgeId = store.get('aionJudge');
+setView();
+(async () => {
+  if (!window.claude || !window.claude.use){ S.failed = true; return render(); }
+  let db = null, user = null, dl = null;
+  const timer = setTimeout(() => { if (!S.db){ S.failed = true; render(); } }, 15000);
+  try { [db, user, dl] = await Promise.all([claude.use('db'), claude.use('user').catch(()=>null), claude.use('downloads').catch(()=>null)]); } catch(e){ db = null; }
+  clearTimeout(timer);
+  S.db = db; S.user = user; S.downloads = dl;
+  if (!db){ S.failed = true; return render(); }
+  try { S.canEdit = user ? await user.canEdit() : false; S.uid = user ? await user.id() : null; } catch(e){}
+  if (window.SB && SB.mode==='judge'){ S.judgeId = SB.judgeId; S.adminAs = null; }
+  document.querySelectorAll('#tabs a[data-view]:not([data-view="judge"])').forEach(a => a.hidden = !S.canEdit);
+  const onErr = () => { if (!(S.loaded.config && S.loaded.teams)){ S.failed = true; render(); } else toast('저장소 연결이 끊겼습니다. 새로 고친 뒤 제출 여부를 확인하세요'); };
+  const typing = () => (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) || !!S.dirtySetup;
+  db.doc('config/main').onSnapshot(async s => {
+    if (!s.exists && S.canEdit){ try { await db.doc('config/main').set({title:'AI:ON 2026 경진대회', year:2026, awardDate:'2026-12-18', issuer:'명지전문대학총장', quota:QUOTA_DEF, prize:PRIZE_DEF, lock1:false, open2:false, lock2:false, excludeAbsent:false,
+      judges:[{id:'j1',name:'외부위원1',org:'',type:'외부'},{id:'j2',name:'외부위원2',org:'',type:'외부'},{id:'j3',name:'내부위원',org:'명지전문대학',type:'내부'}]}); } catch(e){} return; }
+    S.config = s.exists ? s.data() : {judges:[]}; S.loaded.config = true; buildScores(); if (!(S.view==='setup' && typing()) && !S.no) setView(); else if (S.no) refreshLocks(); }, onErr);
+  db.collection('teams').onSnapshot(q => { const m = {}; q.docs.forEach(d => m[d.id] = {no:d.id, team:'', work:'', ...d.data(), no:d.id}); S.teams = m; S.loaded.teams = true; if (!S.no && !(S.view==='setup' && typing())) render(); }, onErr);
+  /* 관리자는 전체 점수, 위원은 자기 계정 문서만 구독 (다른 위원 점수는 읽기 권한도 없음) */
+  const onScores = () => { buildScores(); S.loaded.scores = true; if (!S.no && !(S.view==='setup' && typing())) render(); };
+  if (!S.canEdit){ if (S.uid) db.doc('scores/' + S.uid).onSnapshot(d => { S.raw = d.exists ? {[S.uid]: d.data() || {}} : {}; onScores(); }, onErr); else { S.raw = {}; onScores(); } }
+  else db.collection('scores').onSnapshot(q => { S.raw = {}; q.docs.forEach(d => S.raw[d.id] = d.data() || {}); buildScores(); S.loaded.scores = true; if (!S.no && !(S.view==='setup' && typing())) render(); }, onErr);
+})();
+/* 심사표를 연 채로 단계가 바뀌면 다시 그림 (입력 중 값은 draft에 남아 있음) */
+function refreshLocks(){ if (S.view==='judge' && S.no){ saveDraft(); const sc = scrollY; render(); scrollTo(0, sc); } }
+}
+</script>
+</body>
+</html>
