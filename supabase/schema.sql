@@ -283,7 +283,8 @@ revoke all on function event_info(), judge_login(text,text,text), session_judge(
   admin_login_locks(), admin_unlock_judge(text), is_admin() from public, anon, authenticated;
 revoke all on function trg_scores_history() from public, anon, authenticated;
 grant execute on function event_info(), judge_login(text,text,text), judge_logout(uuid), judge_sheet(uuid),
-  submit_score(uuid,text,smallint[],smallint,boolean,text,integer), is_admin() to anon, authenticated;
+  submit_score(uuid,text,smallint[],smallint,boolean,text,integer) to anon, authenticated;
+grant execute on function is_admin() to authenticated;
 grant execute on function admin_submit_score(text,text,smallint[],smallint,boolean,text,integer), admin_set_phone(text,text),
   admin_login_locks(), admin_unlock_judge(text) to authenticated;
 
