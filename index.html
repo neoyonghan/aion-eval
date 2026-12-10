@@ -510,6 +510,7 @@ function refresh(){
   const c = $('#cnt'); c.textContent = `1단계 ${d.s1.filter(v=>v!=null).length}/5 · 2단계 ${st2==='full'?'1/1':'0/1'}`;
   c.className = 'chip num ' + (st1==='full' && st2==='full' ? 'ok' : 'todo');
   const any = (canStage(1) && st1==='full') || (canStage(2) && st2==='full');
+  if (d.only1 && st2==='full'){ d.only1 = false; $('#save').textContent = '제출'; }
   $('#save').disabled = !(d.confirm && any && st1!=='part') || !j;
 }
 async function saveScore(j, t){
@@ -517,6 +518,8 @@ async function saveScore(j, t){
   if (!authed(judge(j.id))){ toast('로그인이 풀렸습니다. 다시 로그인하세요'); S.no=null; return render(); }
   if (!j.uid){ toast('이 위원의 claude.ai 계정이 연결되지 않아 저장할 수 없습니다'); return; }
   if (st1==='part'){ toast('1단계 다섯 항목을 모두 입력하세요'); return; }
+  if (canStage(2) && st2==='none' && !d.only1){ d.only1 = true; btn.textContent = '1단계만 제출';
+    toast('2단계(발표) 점수가 비어 있습니다. 1단계 점수만 제출하려면 한 번 더 누르세요'); return; }
   btn.disabled = true; btn.textContent = '확인 중…';
   /* 점수 문서 = 위원 계정마다 1개(scores/{계정}). 저장 권한 규칙상 본인 계정 문서만 쓸 수 있음(관리자 제외) */
   const ref = S.db.doc('scores/' + j.uid); let doc, cur;
@@ -541,8 +544,10 @@ async function saveScore(j, t){
   try {
     await ref.set({judgeId:j.id, updatedAt:body.updatedAt, entries:{...(doc.entries||{}), [t.no]: body}});
     if (!window.SB) S.scores[key(j.id,t.no)] = {...body, judgeId:j.id}; store.set(draftKey(j.id,t.no), null);
-    toast(`${teamLabel(t)} 점수를 제출했습니다 (합계 ${totalOf(body)}점)`);
-    const st = canStage(2) ? s2ok : s1ok; const next = teams().find(x => !st(scoreOf(j.id,x.no)));
+    const only1 = canStage(2) && st2==='none';
+    toast(only1 ? `${teamLabel(t)} 1단계 점수를 제출했습니다 (1단계 ${sum(body.s1||[])}점). 2단계(발표) 점수는 아직 입력되지 않았습니다`
+                : `${teamLabel(t)} 점수를 제출했습니다 (합계 ${totalOf(body)}점)`);
+    const st = canStage(2) ? s2ok : s1ok; const next = teams().find(x => x.no !== t.no && !st(scoreOf(j.id,x.no)));
     if (next) openSheet(next.no); else { S.no = null; render(); }
   } catch(e){ btn.disabled=false; btn.textContent='다시 제출'; toast(e && e.code==='invalid_argument' ? '저장 권한이 없습니다. 운영본부에 문의하세요' : '저장하지 못했습니다. 연결을 확인하고 다시 제출하세요'); }
 }
