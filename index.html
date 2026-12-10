@@ -410,13 +410,15 @@ function speakTeam(t){
 }
 try { window.speechSynthesis && speechSynthesis.getVoices(); } catch(e){}
 const draftKey = (jid,no) => 'aionDraft:' + jid + ':' + no;
+/* 순번이 바뀌어도 다른 팀에 임시 저장이 붙지 않도록 팀 식별값을 함께 저장 */
+const draftTag = no => { const t = S.teams && S.teams[no]; return t ? String(t.tid || t.team || '') : ''; };
 function openSheet(no){
   S.no = no; const s = scoreOf(S.judgeId, no);
   S.draft = { s1: s1ok(s) ? [...s.s1] : [null,null,null,null,null], s2: s && Number.isInteger(s.s2) ? s.s2 : null, absent2: !!(s && s.absent2),
     memo: (s && s.memo) || '', confirm:false, baseRev: s ? (s.rev||null) : null, force:false };
   S.restored = false;
   try { const x = JSON.parse(store.get(draftKey(S.judgeId,no)) || 'null');
-    if (x && x.baseRev === S.draft.baseRev && Date.now() - (x.at||0) < 3*864e5){
+    if (x && x.tag && x.tag === draftTag(no) && x.baseRev === S.draft.baseRev && Date.now() - (x.at||0) < 3*864e5){
       if (canStage(1) && Array.isArray(x.s1)) S.draft.s1 = x.s1.map((v,i)=>Number.isInteger(v)&&v>=0&&v<=S1[i].max?v:null);
       if (canStage(2)){ S.draft.s2 = Number.isInteger(x.s2)&&x.s2>=0&&x.s2<=S2MAX ? x.s2 : null; S.draft.absent2 = !!x.absent2; }
       S.draft.memo = String(x.memo||'').slice(0,500); S.restored = true; }
@@ -430,7 +432,7 @@ function dirty(){
   return d.s1.some((v,i)=>v!==b1[i]) || d.s2!==b2 || !!d.absent2!==!!(s&&s.absent2) || (d.memo||'')!==((s&&s.memo)||'');
 }
 function saveDraft(){ const d = S.draft; if (!d || !S.no) return;
-  store.set(draftKey(S.judgeId,S.no), dirty() ? JSON.stringify({s1:d.s1, s2:d.s2, absent2:d.absent2, memo:d.memo, baseRev:d.baseRev, at:Date.now()}) : null); }
+  store.set(draftKey(S.judgeId,S.no), dirty() ? JSON.stringify({s1:d.s1, s2:d.s2, absent2:d.absent2, memo:d.memo, baseRev:d.baseRev, tag:draftTag(S.no), at:Date.now()}) : null); }
 window.addEventListener('beforeunload', e => { if (S.no && dirty()){ saveDraft(); e.preventDefault(); e.returnValue=''; } });
 const tierVals = max => [...new Set(TIERS.map(([,p]) => Math.round(max*p)))];
 function itemHtml(c, i, val, on){
