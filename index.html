@@ -839,7 +839,7 @@ function renderPrint(app){
         <div class="field"><label>③ 심사결과 총괄표 (순위·수상·위원별 점수 + 위원 3인 서명)</label><div class="row"><button class="btn primary" type="button" data-pdf="sum">총괄표 PDF</button><span id="pdfStatus" class="small muted"></span></div></div>
       </div></section>
     <section class="panel section"><div class="row"><h2 class="grow">상장</h2><span class="chip ${lock2()?'ok':'warn'}">${lock2()?'최종 마감됨':'최종 마감 전'}</span></div>
-      <p class="muted small" style="margin:0">수상팀 학생 1명당 1장. 상격 → 순위 순으로 번호를 매깁니다. 직인은 설정에 등록한 이미지(관리자만 열람)를 ‘직인 넣기’를 켤 때만 찍으며, 인쇄된 상장 용지에 출력할 때는 테두리를 끄세요.</p>
+      <p class="muted small" style="margin:0">수상팀 학생 1명당 1장. 상격 → 순위 순으로 번호를 매깁니다. 직인은 설정에 등록한 이미지(관리자만 열람)를 찍습니다(‘직인 넣기’ 기본 켬). 직인을 불러오지 못하면 출력을 멈춥니다. 인쇄된 상장 용지에 출력할 때는 테두리를 끄세요.</p>
       <div class="formgrid">
         <div class="field"><label>상격 · 상장명 표기</label><div style="display:flex;flex-direction:column;gap:6px">${AWARDS.map(a=>`<div class="row" style="gap:8px"><label class="check" style="min-width:150px"><input type="checkbox" data-certaw value="${a}" id="cw_${a}" checked> ${a} <span class="num muted small">${cnt(a)}</span></label><input type="text" id="cn_${a}" data-certname="${a}" value="${a}" style="max-width:150px" aria-label="${a} 상장명"></div>`).join('')}</div></div>
         <div class="field"><label for="certUniv">대학</label><select id="certUniv"><option value="">전체 대학</option>${[...new Set(teams().map(t=>t.univ).filter(Boolean))].map(u=>`<option>${esc(u)}</option>`).join('')}</select>
@@ -847,16 +847,18 @@ function renderPrint(app){
         <div class="field"><label for="certStart">시작 번호</label><input type="number" id="certStart" value="1" min="1">
           <label for="certPer" style="margin-top:8px">번호 방식</label><select id="certPer"><option value="team">팀마다 1개 (같은 팀은 같은 번호)</option><option value="person">학생마다 1개</option></select>
           <label for="certFont" style="margin-top:8px">글꼴</label><select id="certFont"><option>나눔명조</option><option>고운바탕</option><option>고딕</option></select>
-          <label class="check" style="margin-top:8px"><input type="checkbox" id="certSeal"> 직인 넣기</label><label class="check"><input type="checkbox" id="certBorder"> 테두리 넣기 (일반 용지)</label></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="certSeal" checked> 직인 넣기 <span class="chip todo" id="certSealState">확인 중</span></label><label class="check"><input type="checkbox" id="certBorder"> 테두리 넣기 (일반 용지)</label></div>
       </div>
       <div class="row"><button class="btn primary" type="button" data-pdf="cert" ${lock2()?'':'disabled'}>상장 PDF</button><button class="btn" type="button" id="certPreview">견본 1장 PDF</button><button class="btn" type="button" id="certMerge">메일머지용 엑셀</button>
         <span id="certStatus" class="num small muted" data-refresh></span></div></section>`;
+  loadSeal().then(() => { const e = $('#certSealState'); if (e){ e.textContent = '직인 등록됨'; e.className = 'chip ok'; } },
+    () => { const e = $('#certSealState'); if (e){ e.textContent = '직인 미등록'; e.className = 'chip bad'; } });
   const upd = () => { const st = $('#certStatus'); if (st) st.textContent = `선택 ${certFilter(certAll()).length}장 / 전체 ${all.length}장`; };
   $('#certStatus').addEventListener('change', upd);
   app.querySelectorAll('[data-certaw],#certTeam,#certUniv').forEach(el => el.addEventListener('change', upd)); upd();
   const certText = list => list.map(c => [c.name, c.dept, c.t.univ, c.t.work, teamLabel(c.t), certTitle(c.award)].join('')).join('') + '제호상장소속팀명프로젝트성:위사람은에서와같이우수한성적을거두었으므로이수여합니다년월일' + evTitle() + issuer() + '0123456789-';
   const runCert = async list => { if (!list.length){ toast('조건에 맞는 상장이 없습니다'); return; }
-    let seal = null; if ($('#certSeal').checked){ try { seal = await loadSeal(); } catch(e){ toast('직인 이미지를 불러오지 못해 직인 없이 만듭니다'); } }
+    let seal = null; if ($('#certSeal').checked){ try { seal = await loadSeal(); } catch(e){ toast('직인 이미지를 불러오지 못해 출력을 멈췄습니다. 설정 → 상장 직인을 확인하거나 ‘직인 넣기’를 끄고 다시 누르세요'); return; } }
     const border = $('#certBorder').checked;
     await makePdf(list.map(c => certPage(c, seal, border)), `${evYear()}_AION_상장_${list.length}장.pdf`, {w:CERT_W, h:CERT_H, fam:certFam(), text:certText(list)}); };
   app.querySelectorAll('[data-pdf]').forEach(b => b.onclick = async () => {
