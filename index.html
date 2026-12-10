@@ -626,12 +626,13 @@ function renderResults(app){
       ${gaps.sort((a,b)=>b.gap-a.gap).map(r=>`<tr><td class="num">${esc(r.t.no)}</td><td>${esc(teamLabel(r.t))}</td>${r.ss.map(s=>`<td class="n">${s?totalOf(s):'–'}</td>`).join('')}<td class="n"><span class="chip bad">${r.gap}점</span></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted" style="margin:0">해당하는 팀이 없습니다.</p>'}</section>
     <section class="block"><div class="row"><h2 class="grow">순위 · 수상(안) · ${rows.length}팀</h2></div>
-      <div class="tablebox"><table><thead><tr><th class="n">순위</th><th>수상(안)</th><th>순번</th><th>대학</th><th>팀명</th><th>프로젝트명</th>${js.map(j=>`<th class="n">${esc(j.name)}</th>`).join('')}<th class="n">점수 차</th><th class="n">평균</th>${CRIT.map(c=>`<th class="n">${c.k}</th>`).join('')}</tr></thead><tbody>
+      <div class="tablebox"><table><thead><tr><th class="n">순위</th><th>수상(안)</th><th>순번</th><th>대학</th><th>팀명</th><th>프로젝트명</th>${js.map(j=>`<th class="n">${esc(j.name)}</th>`).join('')}<th class="n">점수 차</th><th class="n">평균</th>${CRIT.map(c=>`<th class="n">${c.k}</th>`).join('')}<th>비고</th></tr></thead><tbody>
       ${rows.map(r => { const aw = AW[r.t.no]; return `<tr class="${aw&&aw.award==='대상'?'top1':''}"><td class="n">${r.rank??'–'}</td>
-        <td>${aw ? (aw.excluded?'<span class="chip warn">본선 불참 · 제외</span>':`<b>${esc(aw.award)}</b>${aw.tie?' <span class="chip warn">경계 동점</span>':''}`) : '–'}${r.tie?`<br><small class="muted">${esc(r.tie)}</small>`:''}</td>
+        <td>${aw ? (aw.excluded?'<span class="chip warn">본선 불참 · 제외</span>':`<b>${esc(aw.award)}</b>`) : '–'}</td>
         <td class="num">${esc(r.t.no)}</td><td style="white-space:nowrap">${esc(r.t.univ||'')}</td><td style="white-space:nowrap">${esc(teamLabel(r.t))}</td><td style="min-width:220px">${esc(r.t.work||'')}</td>
         ${r.ss.map(s=>`<td class="n">${s&&(s1ok(s)||s2ok(s)) ? totalOf(s) + (fullOk(s)?'':'<small class="muted">*</small>') + (s.absent2?' <span class="chip bad">불참</span>':'') : '–'}</td>`).join('')}
-        <td class="n">${r.gap==null?'–':r.gap>=GAP_LIMIT?`<span class="chip bad">${r.gap}</span>`:r.gap}</td><td class="n"><b>${fmt1(r.avg)}</b></td>${r.items.map(v=>`<td class="n">${fmt1(v)}</td>`).join('')}</tr>`; }).join('')}
+        <td class="n">${r.gap==null?'–':r.gap>=GAP_LIMIT?`<span class="chip bad">${r.gap}</span>`:r.gap}</td><td class="n"><b>${fmt1(r.avg)}</b></td>${r.items.map(v=>`<td class="n">${fmt1(v)}</td>`).join('')}
+        <td class="small" style="white-space:nowrap">${aw&&!aw.excluded&&aw.tie?'<span class="chip warn">경계 동점</span> ':''}${r.tie?esc(r.tie):''}</td></tr>`; }).join('')}
       </tbody></table></div><p class="small muted" style="margin:0">* 한 단계만 입력된 점수(가집계). ①~⑥ 칸은 위원 평균입니다.</p></section>
     <section class="panel section"><h2>점수 수정 이력</h2>
       <div class="row"><select id="histTeam" class="grow" style="max-width:520px">${teams().map(t=>`<option value="${esc(t.no)}">${esc(t.no)} · ${esc(teamLabel(t))}</option>`).join('')}</select><button class="btn" id="histGo" type="button">이력 보기</button></div><div id="histOut"></div></section>`;
