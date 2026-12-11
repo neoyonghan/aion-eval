@@ -797,6 +797,11 @@ function certAll(){
     ms.forEach(m => out.push({t:r.t, ti, award:AW[r.t.no].award, name:m.name, dept:m.dept||r.t.dept||''})); });
   return out;
 }
+/* 상장 본문: 설정 값이 있으면 그대로, 없으면 기본 문안. {대회명}은 '상장 본문 대회명'으로 바뀜 */
+const CERT_BODY_DEFAULT = '위 사람은 명지전문대학 앵커사업단 AI학과지원사업에서 개최한「{대회명}」에서 위와 같이 우수한 성과를 거두었기에 이 상장을 수여합니다.';
+function certBody(){ const ev = C().certEvent || evTitle();
+  return String(C().certBody || CERT_BODY_DEFAULT).replace(/\u3000/g,' ').replace(/\s+/g,' ').trim().split('{대회명}').join(ev); }
+const certStartOf = () => Math.max(1, parseInt(C().certStart,10) || 1);
 function certFilter(list){
   const aw = [...document.querySelectorAll('[data-certaw]')].filter(x=>x.checked).map(x=>x.value), no = ($('#certTeam')||{}).value || '', u = ($('#certUniv')||{}).value || '';
   const start = Math.max(1, parseInt(($('#certStart')||{}).value,10) || 1), per = ($('#certPer')||{}).value === 'person';
@@ -818,8 +823,9 @@ function certPage(c, seal, border){
     rows.forEach(([lab, val]) => { font(15, 700); if ([...lab].length >= 4) ctx.fillText(lab, P(190), P(y)); else spread(lab, 190, 252, y);
       ctx.fillText(':', P(262), P(y)); const ls = wrapLines(ctx, val, P(250)); ls.forEach((l,k) => ctx.fillText(l, P(278), P(y + k*19))); y += (ls.length-1)*19 + 24; });
     const by = Math.max(440, y + 34); font(21, 700);
-    const body = `위 사람은 ${C().certEvent || evTitle()}에서 위와 같이 우수한 성적을 거두었으므로 이 상장을 수여합니다.`;
-    wrapLines(ctx, body, P(430)).forEach((l,k,arr) => { if (k < arr.length-1) spread(l, 82, 512, by + k*36); else ctx.fillText(l, P(82), P(by + k*36)); });
+    const body = certBody();
+    /* 본문은 자연스러운 띄어쓰기로 왼쪽 정렬(긴 낱말 앞에서 줄이 바뀌어도 글자 사이가 벌어지지 않게) */
+    wrapLines(ctx, body, P(430)).forEach((l,k) => ctx.fillText(l, P(82), P(by + k*36)));
     font(18, 700); ctx.textAlign = 'center'; ctx.fillText(dateKo(), P(297.5), P(Math.max(620, by + 175))); ctx.textAlign = 'left';
     font(26, 800); const iss = issuer(); spread(iss, iss.length > 10 ? 110 : 155, iss.length > 10 ? 480 : 440, 690);
     if (seal){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(seal, P(395), P(657), P(83), P(80)); ctx.restore(); }
@@ -846,7 +852,7 @@ function renderPrint(app){
         <div class="field"><label>상격 · 상장명 표기</label><div style="display:flex;flex-direction:column;gap:6px">${AWARDS.map(a=>`<div class="row" style="gap:8px"><label class="check" style="min-width:150px"><input type="checkbox" data-certaw value="${a}" id="cw_${a}" checked> ${a} <span class="num muted small">${cnt(a)}</span></label><input type="text" id="cn_${a}" data-certname="${a}" value="${a}" style="max-width:150px" aria-label="${a} 상장명"></div>`).join('')}</div></div>
         <div class="field"><label for="certUniv">대학</label><select id="certUniv"><option value="">전체 대학</option>${[...new Set(teams().map(t=>t.univ).filter(Boolean))].map(u=>`<option>${esc(u)}</option>`).join('')}</select>
           <label for="certTeam" style="margin-top:8px">팀</label><select id="certTeam"><option value="">전체 팀</option>${teams().map(t=>`<option value="${esc(t.no)}">${esc(t.no)} ${esc(teamLabel(t))}</option>`).join('')}</select></div>
-        <div class="field"><label for="certStart">시작 번호</label><input type="number" id="certStart" value="1" min="1">
+        <div class="field"><label for="certStart">시작 번호</label><input type="number" id="certStart" value="${certStartOf()}" min="1" max="99999"><small class="muted">바꾸면 바로 저장됩니다</small>
           <label for="certPer" style="margin-top:8px">번호 방식</label><select id="certPer"><option value="team">팀마다 1개 (같은 팀은 같은 번호)</option><option value="person">학생마다 1개</option></select>
           <label for="certFont" style="margin-top:8px">글꼴</label><select id="certFont"><option>나눔명조</option><option>고운바탕</option><option>고딕</option></select>
           <label class="check" style="margin-top:8px"><input type="checkbox" id="certSeal" checked> 직인 넣기 <span class="chip todo" id="certSealState">확인 중</span></label><label class="check"><input type="checkbox" id="certBorder"> 테두리 넣기 (일반 용지)</label></div>
@@ -855,10 +861,15 @@ function renderPrint(app){
         <span id="certStatus" class="num small muted" data-refresh></span></div></section>`;
   loadSeal().then(() => { const e = $('#certSealState'); if (e){ e.textContent = '직인 등록됨'; e.className = 'chip ok'; } },
     () => { const e = $('#certSealState'); if (e){ e.textContent = '직인 미등록'; e.className = 'chip bad'; } });
-  const upd = () => { const st = $('#certStatus'); if (st) st.textContent = `선택 ${certFilter(certAll()).length}장 / 전체 ${all.length}장`; };
+  const pre = C().certPrefix || (evYear()+'-AION-');
+  const upd = () => { const st = $('#certStatus'); if (!st) return; const l = certFilter(certAll());
+    st.textContent = `선택 ${l.length}장 / 전체 ${all.length}장` + (l.length ? ` · 번호 제 ${pre}${l[0].no} 호 ~ 제 ${pre}${l[l.length-1].no} 호` : ''); };
+  $('#certStart').addEventListener('change', async e => { const v = Math.min(99999, Math.max(1, parseInt(e.target.value,10) || 1)); e.target.value = v; upd();
+    try { await S.db.doc('config/main').update({certStart: v}); toast(`상장 시작 번호를 ${v}(으)로 저장했습니다`); } catch(err){ toast('시작 번호를 저장하지 못했습니다'); } });
+  $('#certStart').addEventListener('input', upd); $('#certPer').addEventListener('change', upd);
   $('#certStatus').addEventListener('change', upd);
   app.querySelectorAll('[data-certaw],#certTeam,#certUniv').forEach(el => el.addEventListener('change', upd)); upd();
-  const certText = list => list.map(c => [c.name, c.dept, c.t.univ, c.t.work, teamLabel(c.t), certTitle(c.award)].join('')).join('') + '제호상장소속팀명프로젝트성:위사람은에서와같이우수한성적을거두었으므로이수여합니다년월일' + evTitle() + issuer() + '0123456789-';
+  const certText = list => list.map(c => [c.name, c.dept, c.t.univ, c.t.work, teamLabel(c.t), certTitle(c.award)].join('')).join('') + '제호상장소속팀명프로젝트성:위사람은에서와같이우수한성적을거두었으므로이수여합니다년월일' + evTitle() + issuer() + certBody() + (C().certPrefix||'') + '0123456789-';
   const runCert = async list => { if (!list.length){ toast('조건에 맞는 상장이 없습니다'); return; }
     let seal = null; if ($('#certSeal').checked){ try { seal = await loadSeal(); } catch(e){ toast('직인 이미지를 불러오지 못해 출력을 멈췄습니다. 설정 → 상장 직인을 확인하거나 ‘직인 넣기’를 끄고 다시 누르세요'); return; } }
     const border = $('#certBorder').checked;
@@ -924,6 +935,7 @@ function renderSetup(app){
         <div class="field"><label for="evI">상장 수여자</label><input type="text" id="evI" value="${esc(issuer())}"></div>
         <div class="field"><label for="evE">상장 본문 대회명</label><input type="text" id="evE" value="${esc(C().certEvent || evTitle())}"></div>
         <div class="field"><label for="evP">상장 번호 앞부분 (제 ○○001 호)</label><input type="text" id="evP" value="${esc(C().certPrefix || (evYear()+'-AION-'))}"></div>
+        <div class="field" style="grid-column:1/-1"><label for="evB">상장 본문 <small class="muted">{대회명} 자리에 ‘상장 본문 대회명’이 들어갑니다. 비우면 기본 문안</small></label><textarea id="evB" rows="3" maxlength="300">${esc(C().certBody || CERT_BODY_DEFAULT)}</textarea></div>
       </div><div><button class="btn primary" id="saveEv" type="button">행사 정보 저장</button></div></section>
     <section class="panel section"><h2>수상 정원 · 시상금</h2>
       <div class="tablebox"><table><thead><tr><th>구분</th><th>정원(팀)</th><th>시상금(팀당, 원)</th><th class="n">총계</th></tr></thead><tbody>
@@ -969,7 +981,7 @@ function renderSetup(app){
   /* 행사 */
   $('#saveEv').onclick = () => { const y = parseInt($('#evY').value,10), d = $('#evD').value;
     if (!(y>=2020&&y<=2100) || !/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('연도와 시상일을 확인하세요'); return; }
-    upd({title:$('#evT').value.trim()||'AI:ON 2026 경진대회', year:y, awardDate:d, issuer:$('#evI').value.trim()||'명지전문대학총장', certEvent:$('#evE').value.trim(), certPrefix:$('#evP').value.trim()}, '행사 정보를 저장했습니다'); };
+    upd({title:$('#evT').value.trim()||'AI:ON 2026 경진대회', year:y, awardDate:d, issuer:$('#evI').value.trim()||'명지전문대학총장', certEvent:$('#evE').value.trim(), certPrefix:$('#evP').value.trim(), certBody:($('#evB').value.replace(/\u3000/g,' ').replace(/\s+/g,' ').trim() === CERT_BODY_DEFAULT ? '' : $('#evB').value.replace(/\u3000/g,' ').replace(/\s+/g,' ').trim())}, '행사 정보를 저장했습니다'); };
   /* 정원 */
   const qCalc = () => { let n = 0, p = 0; AWARDS.forEach(a => { const qq = Math.max(0, parseInt($('#q_'+a).value,10)||0), pp = Math.max(0, parseInt($('#p_'+a).value,10)||0); n += qq; p += qq*pp; $('#pt_'+a).textContent = won(qq*pp); });
     $('#qSum').textContent = `${n}팀`; $('#pSum').textContent = won(p); };
