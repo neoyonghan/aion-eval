@@ -799,8 +799,10 @@ function certAll(){
 }
 /* 상장 본문: 설정 값이 있으면 그대로, 없으면 기본 문안. {대회명}은 '상장 본문 대회명'으로 바뀜 */
 const CERT_BODY_DEFAULT = '위 사람은 명지전문대학 앵커사업단 AI학과지원사업에서 개최한「{대회명}」에서 위와 같이 우수한 성과를 거두었기에 이 상장을 수여합니다.';
+/* 줄바꿈(Enter)은 그대로 두고, 줄마다 공백만 정리 */
+const normBody = v => String(v||'').replace(/\r/g,'').replace(/\u3000/g,' ').split('\n').map(l => l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
 function certBody(){ const ev = C().certEvent || evTitle();
-  return String(C().certBody || CERT_BODY_DEFAULT).replace(/\u3000/g,' ').replace(/\s+/g,' ').trim().split('{대회명}').join(ev); }
+  return normBody(C().certBody || CERT_BODY_DEFAULT).split('{대회명}').join(ev); }
 const certStartOf = () => Math.max(1, parseInt(C().certStart,10) || 1);
 function certFilter(list){
   const aw = [...document.querySelectorAll('[data-certaw]')].filter(x=>x.checked).map(x=>x.value), no = ($('#certTeam')||{}).value || '', u = ($('#certUniv')||{}).value || '';
@@ -822,10 +824,11 @@ function certPage(c, seal, border){
     let y = 300;
     rows.forEach(([lab, val]) => { font(15, 700); if ([...lab].length >= 4) ctx.fillText(lab, P(190), P(y)); else spread(lab, 190, 252, y);
       ctx.fillText(':', P(262), P(y)); const ls = wrapLines(ctx, val, P(250)); ls.forEach((l,k) => ctx.fillText(l, P(278), P(y + k*19))); y += (ls.length-1)*19 + 24; });
-    const by = Math.max(440, y + 34); font(21, 700);
-    const body = certBody();
+    const by = Math.max(440, y + 34); const body = certBody();
+    /* 직접 나눈 줄이 한 줄에 들어가도록 글자 크기를 21에서 16까지 줄임 */
+    let bfs = 21; font(bfs, 700); while (bfs > 16 && body.split('\n').some(l => ctx.measureText(l).width > P(430))){ bfs -= 0.5; font(bfs, 700); }
     /* 본문은 자연스러운 띄어쓰기로 왼쪽 정렬(긴 낱말 앞에서 줄이 바뀌어도 글자 사이가 벌어지지 않게) */
-    wrapLines(ctx, body, P(430)).forEach((l,k) => ctx.fillText(l, P(82), P(by + k*36)));
+    const lh = Math.round(bfs*36/21); wrapLines(ctx, body, P(430)).forEach((l,k) => ctx.fillText(l, P(82), P(by + k*lh)));
     font(18, 700); ctx.textAlign = 'center'; ctx.fillText(dateKo(), P(297.5), P(Math.max(620, by + 175))); ctx.textAlign = 'left';
     font(26, 800); const iss = issuer(); spread(iss, iss.length > 10 ? 110 : 155, iss.length > 10 ? 480 : 440, 690);
     if (seal){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(seal, P(395), P(657), P(83), P(80)); ctx.restore(); }
@@ -935,7 +938,7 @@ function renderSetup(app){
         <div class="field"><label for="evI">상장 수여자</label><input type="text" id="evI" value="${esc(issuer())}"></div>
         <div class="field"><label for="evE">상장 본문 대회명</label><input type="text" id="evE" value="${esc(C().certEvent || evTitle())}"></div>
         <div class="field"><label for="evP">상장 번호 앞부분 (제 ○○001 호)</label><input type="text" id="evP" value="${esc(C().certPrefix || (evYear()+'-AION-'))}"></div>
-        <div class="field" style="grid-column:1/-1"><label for="evB">상장 본문 <small class="muted">{대회명} 자리에 ‘상장 본문 대회명’이 들어갑니다. 비우면 기본 문안</small></label><textarea id="evB" rows="3" maxlength="300">${esc(C().certBody || CERT_BODY_DEFAULT)}</textarea></div>
+        <div class="field" style="grid-column:1/-1"><label for="evB">상장 본문 <small class="muted">{대회명} 자리에 ‘상장 본문 대회명’이 들어갑니다. Enter로 줄을 나누면 상장에도 그대로 나뉩니다. 비우면 기본 문안</small></label><textarea id="evB" rows="3" maxlength="300">${esc(C().certBody || CERT_BODY_DEFAULT)}</textarea></div>
       </div><div><button class="btn primary" id="saveEv" type="button">행사 정보 저장</button></div></section>
     <section class="panel section"><h2>수상 정원 · 시상금</h2>
       <div class="tablebox"><table><thead><tr><th>구분</th><th>정원(팀)</th><th>시상금(팀당, 원)</th><th class="n">총계</th></tr></thead><tbody>
@@ -981,7 +984,7 @@ function renderSetup(app){
   /* 행사 */
   $('#saveEv').onclick = () => { const y = parseInt($('#evY').value,10), d = $('#evD').value;
     if (!(y>=2020&&y<=2100) || !/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('연도와 시상일을 확인하세요'); return; }
-    upd({title:$('#evT').value.trim()||'AI:ON 2026 경진대회', year:y, awardDate:d, issuer:$('#evI').value.trim()||'명지전문대학총장', certEvent:$('#evE').value.trim(), certPrefix:$('#evP').value.trim(), certBody:($('#evB').value.replace(/\u3000/g,' ').replace(/\s+/g,' ').trim() === CERT_BODY_DEFAULT ? '' : $('#evB').value.replace(/\u3000/g,' ').replace(/\s+/g,' ').trim())}, '행사 정보를 저장했습니다'); };
+    upd({title:$('#evT').value.trim()||'AI:ON 2026 경진대회', year:y, awardDate:d, issuer:$('#evI').value.trim()||'명지전문대학총장', certEvent:$('#evE').value.trim(), certPrefix:$('#evP').value.trim(), certBody:(normBody($('#evB').value) === CERT_BODY_DEFAULT ? '' : normBody($('#evB').value))}, '행사 정보를 저장했습니다'); };
   /* 정원 */
   const qCalc = () => { let n = 0, p = 0; AWARDS.forEach(a => { const qq = Math.max(0, parseInt($('#q_'+a).value,10)||0), pp = Math.max(0, parseInt($('#p_'+a).value,10)||0); n += qq; p += qq*pp; $('#pt_'+a).textContent = won(qq*pp); });
     $('#qSum').textContent = `${n}팀`; $('#pSum').textContent = won(p); };
