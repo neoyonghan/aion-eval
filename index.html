@@ -40,6 +40,8 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 nav.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 nav.tabs a{padding:8px 14px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}
 nav.tabs a[aria-current="page"]{background:var(--navy);color:var(--surface)}
+nav.tabs .topout{font:inherit;font-weight:600;font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;margin-left:6px}
+nav.tabs .topout:hover{border-color:var(--bad);color:var(--bad)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 main{padding-block:24px 72px}
 h1{font-size:26px;margin:0 0 4px;text-wrap:balance;font-weight:900;letter-spacing:-.02em}
@@ -93,6 +95,7 @@ td input[type=text]{min-width:130px;padding:6px 8px;font-size:14px}
     <a href="#results" data-view="results" hidden>집계·수상</a>
     <a href="#print" data-view="print" hidden>심사표·상장 출력</a>
     <a href="#setup" data-view="setup" hidden>설정</a>
+    <button type="button" id="topOut" class="topout" hidden>로그아웃</button>
   </nav>
 </div></header>
 
@@ -251,10 +254,16 @@ function setView(){
   S.view = VIEWS.includes(h) ? h : 'judge';
   if (S.view!=='judge' && !S.canEdit) S.view = 'judge';
   document.querySelectorAll('#tabs a').forEach(a => a.dataset.view===S.view ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  topOutSync();
   render();
 }
+/* 상단 로그아웃 버튼: 웹 버전에서 관리자·위원으로 로그인했을 때만 보임 */
+function topOutSync(){ const b = $('#topOut'); if (!b) return; const on = !!(window.SB && (SB.mode==='admin' || SB.mode==='judge'));
+  b.hidden = !on; if (!on) return; const who = SB.mode==='admin' ? (SB.email||'관리자') : ((judge(SB.judgeId)||{}).name || '심사위원');
+  b.textContent = SB.mode==='admin' ? '관리자 로그아웃' : '로그아웃'; b.title = who + ' 로그아웃'; }
+document.addEventListener('click', e => { if (e.target && e.target.id === 'topOut'){ e.target.disabled = true; e.target.textContent = '로그아웃 중…'; SB.logout(); } });
 window.addEventListener('hashchange', setView);
-function render(){
+function render(){ try { topOutSync(); } catch(e){}
   const app = $('#app');
   if (S.config){ $('#brandTitle').textContent = evTitle() + ' 평가시스템'; }
   if (S.failed){ app.innerHTML = window.SB ? '<div class="empty">심사 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요. 계속되면 운영본부에 문의하세요.</div>' : '<div class="empty">이 화면에서는 심사 저장소에 연결할 수 없습니다. 공유받은 claude.ai 계정으로 로그인한 뒤 다시 열어 주세요.</div>'; return; }
