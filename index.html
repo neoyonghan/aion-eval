@@ -131,6 +131,11 @@ td input[type=text]{min-width:130px;padding:6px 8px;font-size:14px}
 .sheet-head dt{color:var(--muted);font-size:13px} .sheet-head dd{margin:0;font-weight:600}
 .sheet-head a{color:var(--accent);word-break:break-all}
 .sheet-head .sno{font-size:15px;font-weight:700;color:var(--fg)}
+.sheet-top{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line)} .sheet-top .sheet-head{border-bottom:0}
+.sheet-links{display:flex;flex-direction:column;gap:8px;padding:16px 18px;justify-content:center;min-width:190px}
+.sheet-links a{display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);text-decoration:none;font-weight:600;font-size:14px}
+.sheet-links a:hover{border-color:var(--accent);color:var(--accent)} .sheet-links a i{font-style:normal;margin-left:auto;color:var(--muted);font-size:12px}
+.sheet-links .none{padding:9px 14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:13px}
 .stage{border-bottom:1px solid var(--line)}
 .stage-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center;padding:12px 18px;background:var(--s1bg);color:var(--s1);font-weight:700}
 .stage.st2 .stage-h{background:var(--s2bg);color:var(--s2)}
@@ -147,7 +152,7 @@ td input[type=text]{min-width:130px;padding:6px 8px;font-size:14px}
 .sheet-foot{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-radius:0 0 var(--r) var(--r)}
 .total{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .total b{font-family:var(--mono);font-size:28px;color:var(--navy)}
-@media (max-width:600px){.item{grid-template-columns:1fr}.pick{justify-content:flex-start}.sheet-head{grid-template-columns:1fr}}
+@media (max-width:600px){.item{grid-template-columns:1fr}.pick{justify-content:flex-start}.sheet-head{grid-template-columns:1fr}.sheet-top{grid-template-columns:1fr}.sheet-links{flex-direction:row;flex-wrap:wrap;padding-top:0}.sheet-links a,.sheet-links .none{flex:1 1 140px}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
@@ -451,23 +456,32 @@ function itemHtml(c, i, val, on){
       ${tierVals(c.max).map((v,ti)=>`<button type="button" data-i="${i}" data-v="${v}" aria-pressed="${val===v}" ${on?'':'disabled'}>${v}<small>${TIERS[ti][0]}</small></button>`).join('')}
       <input type="number" data-in="${i}" min="0" max="${c.max}" step="1" inputmode="numeric" value="${val??''}" aria-label="${c.k} 직접 입력" ${on?'':'disabled'}><span class="max">/ ${c.max}</span></div></div>`;
 }
+/* 제출 자료 링크: '시연 영상 https://… | 소스 저장소 https://… | 문서 https://…' 형식. 제목이 없으면 주소로 추정 */
+const LINK_ORDER = ['시연 영상','소스 저장소','문서'];
+function teamLinks(t){ const raw = String(t.links||''), out = []; const re = /([^|\n]*?)\s*(https:\/\/[^\s|]+)/g; let m;
+  while ((m = re.exec(raw))){ let label = m[1].replace(/[|:·\-–—]+/g,' ').trim(); const u = m[2];
+    if (!label) label = /youtu\.?be|vimeo/i.test(u) ? '시연 영상' : /github|gitlab|bitbucket/i.test(u) ? '소스 저장소' : '문서';
+    out.push({label, url:u}); }
+  out.sort((a,b) => { const ia = LINK_ORDER.indexOf(a.label), ib = LINK_ORDER.indexOf(b.label); return (ia<0?9:ia) - (ib<0?9:ib); });
+  const cnt = {}; out.forEach(x => cnt[x.label] = (cnt[x.label]||0) + 1); const seen = {};
+  out.forEach(x => { if (cnt[x.label] > 1){ seen[x.label] = (seen[x.label]||0) + 1; x.label += ' ' + seen[x.label]; } }); return out; }
 function renderSheet(app, j, t){
   const d = S.draft, prev = scoreOf(j.id, t.no), on1 = canStage(1), on2 = canStage(2);
-  const links = String(t.links||'').split(/\s+/).filter(u => /^https:\/\//.test(u));
+  const links = teamLinks(t);
   app.innerHTML = `
     <div class="row" style="margin-bottom:12px"><button class="btn ghost" id="back" type="button">← 팀 목록</button>${'speechSynthesis' in window ? `<button class="btn ghost" id="voice" type="button" aria-pressed="${voiceOn()}" title="팀을 열 때 팀명을 소리로 읽어 줍니다">음성 안내 ${voiceOn()?'켬':'끔'}</button>` : ''}
       ${prev ? `<span class="chip ok">마지막 제출 ${esc(fmtTime(prev.updatedAt))}</span>` : ''}</div>
     ${S.restored && dirty() ? '<div class="banner info">제출하지 않고 나갔던 점수를 이 기기에서 불러왔습니다. 확인한 뒤 제출하세요.</div>' : ''}
     <form class="panel" id="sheet" autocomplete="off">
-      <dl class="sheet-head">
+      <div class="sheet-top"><dl class="sheet-head">
         <dt class="sno">순번</dt><dd class="num sno">${esc(t.no)}</dd>
         <dt>프로젝트명</dt><dd>${esc(t.work||'—')}</dd>
         <dt>팀명</dt><dd>${esc(teamLabel(t))}${t.field?` <span class="chip todo">${esc(t.field)}</span>`:''}</dd>
         <dt>대학 · 학과</dt><dd>${esc(t.univ||'')} · ${esc(t.dept||'')}</dd>
         <dt>팀원</dt><dd>${esc(memText(t)||'—')} <span class="muted">(${members(t).length}명)</span></dd>
-        ${links.length?`<dt>결과물</dt><dd>${links.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join('<br>')}</dd>`:''}
         <dt>심사위원</dt><dd>${esc(j.name)} (${esc([j.type,j.org].filter(Boolean).join(' · '))})</dd>
       </dl>
+      <nav class="sheet-links" aria-label="제출 자료">${links.length ? links.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.url)}">${esc(x.label)}<i>새 창 ↗</i></a>`).join('') : '<span class="none">제출 자료 링크 없음</span>'}</nav></div>
       <section class="stage"><div class="stage-h"><span>1단계 · 서면 사전평가 (①~⑤, 85점)</span><span class="num" id="sub1"></span></div>
         ${on1?'':'<p class="small" style="margin:0;padding:8px 18px;color:var(--muted)">1단계가 마감되어 수정할 수 없습니다.</p>'}
         ${S1.map((c,i)=>itemHtml(c,i,d.s1[i],on1)).join('')}</section>
@@ -987,7 +1001,7 @@ function renderSetup(app){
       <textarea id="rosterPaste" rows="4" placeholder="순번	대학	학과	팀명	프로젝트명	분야	팀원&#10;01	명지전문대학	컴퓨터공학과	드라일러	스마트 우산 건조기	생성형 AI	차호용, 이윤섭, 윤수민(전기과)"></textarea>
       <div class="row"><button class="btn" id="pasteGo" type="button">붙여 넣은 내용 확인</button><label class="check"><input type="checkbox" id="replace" checked> 목록에 없는 기존 팀은 지우기</label><span id="rosterStatus" class="small muted"></span></div>
       <div id="rosterPreview"></div>
-      <div class="tablebox"><table><thead><tr><th>순번</th><th>대학</th><th>학과</th><th>팀명</th><th>프로젝트명</th><th>분야</th><th>팀원 (쉼표 구분, 학과 다르면 이름(학과))</th><th>결과물 링크</th></tr></thead><tbody>
+      <div class="tablebox"><table><thead><tr><th>순번</th><th>대학</th><th>학과</th><th>팀명</th><th>프로젝트명</th><th>분야</th><th>팀원 (쉼표 구분, 학과 다르면 이름(학과))</th><th>제출 자료 링크 <small class="muted">(시연 영상 주소 | 소스 저장소 주소 | 문서 주소)</small></th></tr></thead><tbody>
       ${ts.map(t=>`<tr><td class="num">${esc(t.no)}</td>${['univ','dept','team','work','field'].map(f=>`<td><input type="text" data-no="${esc(t.no)}" data-f="${f}" value="${esc(t[f]||'')}" aria-label="${esc(t.no)} ${f}"></td>`).join('')}
         <td><input type="text" data-no="${esc(t.no)}" data-f="members" value="${esc(memText(t))}" style="min-width:260px"></td><td><input type="text" data-no="${esc(t.no)}" data-f="links" value="${esc(t.links||'')}"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">등록된 팀이 없습니다.</td></tr>'}
       </tbody></table></div><p class="small muted" style="margin:0">칸에서 나가면 자동 저장됩니다.</p></section>
