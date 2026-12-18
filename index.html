@@ -277,6 +277,7 @@ function render(){ try { topOutSync(); } catch(e){}
   if (S.view==='results') return keepSel(app, renderResults);
   if (S.view==='print') return keepSel(app, renderPrint);
   if (S.view==='setup') return renderSetup(app);
+  if (S.signing && $('#jsPad')) return;   /* 서명을 그리는 중에는 화면을 다시 그리지 않음 */
   renderJudge(app);
 }
 /* 관리자 비밀번호 변경 (웹 버전) */
@@ -381,6 +382,35 @@ function renderPicker(app){
 }
 
 /* ================= 위원: 팀 목록 ================= */
+function renderJudgeSign(app, j){
+  S.signing = true;
+  app.innerHTML = `<section class="panel section" id="jsPad" style="max-width:640px">
+    <h1>${esc(j.name)} 위원 · 서명 등록</h1>
+    <p class="lead" style="margin:0">심사표와 총괄표의 ‘(서명)’ 자리에 들어갈 서명을 아래 칸에 그려 주세요. 마우스·손가락·펜 모두 됩니다.${S.signHas ? ' 이미 등록된 서명이 있으며, 저장하면 새 서명으로 바뀝니다.' : ''}</p>
+    <canvas id="jsCv" width="720" height="240" style="width:100%;aspect-ratio:3/1;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+    <p class="small muted" style="margin:0">저장한 서명은 운영본부(관리자)만 볼 수 있고, 다른 위원에게는 보이지 않습니다.</p>
+    <div class="row" style="gap:8px"><button class="btn" type="button" id="jsClear">지우기</button><span class="grow"></span>
+      <button class="btn ghost" type="button" id="jsLater">${S.signRedo ? '취소' : '나중에 하기'}</button><button class="btn primary" type="button" id="jsSave">서명 저장</button></div></section>`;
+  const cv = $('#jsCv'), cx = cv.getContext('2d'); let drawing = false, inked = false, last = null;
+  cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.lineWidth = 5; cx.strokeStyle = '#111'; cx.fillStyle = '#111';
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.onpointerdown = e => { drawing = true; last = pt(e); cv.setPointerCapture(e.pointerId); cx.beginPath(); cx.arc(last[0], last[1], 2.5, 0, Math.PI*2); cx.fill(); inked = true; };
+  cv.onpointermove = e => { if (!drawing) return; const p = pt(e); cx.beginPath(); cx.moveTo(last[0], last[1]); cx.lineTo(p[0], p[1]); cx.stroke(); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+  const done = () => { S.signing = false; S.signRedo = false; store.set('aionSignAsk', null); render(); };
+  $('#jsClear').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); inked = false; };
+  $('#jsLater').onclick = () => { if (!S.signRedo) toast('서명은 위원 화면 위쪽 ‘서명 등록’ 버튼으로 언제든 등록할 수 있습니다'); done(); };
+  $('#jsSave').onclick = async () => {
+    const d = cx.getImageData(0, 0, cv.width, cv.height).data; let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y*cv.width + x)*4 + 3] > 8){ if (x<x0) x0=x; if (x>x1) x1=x; if (y<y0) y0=y; if (y>y1) y1=y; }
+    if (!inked || x1 < 0){ toast('서명을 먼저 그려 주세요'); return; }
+    const m = 8; x0 = Math.max(0,x0-m); y0 = Math.max(0,y0-m); x1 = Math.min(cv.width-1,x1+m); y1 = Math.min(cv.height-1,y1+m);
+    const out = document.createElement('canvas'); out.width = x1-x0+1; out.height = y1-y0+1; out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    const b = $('#jsSave'); b.disabled = true; b.textContent = '저장 중…';
+    try { await SB.judgeSetSign(out.toDataURL('image/png')); S.signHas = true; toast('서명을 등록했습니다'); done(); }
+    catch(e){ b.disabled = false; b.textContent = '서명 저장'; toast(e.message || '서명을 저장하지 못했습니다. 다시 시도하세요'); }
+  };
+}
 function renderJudge(app){
   if (window.SB && SB.mode==='anon') return renderPicker(app);
   if (!judges().length || !teams().length){
@@ -393,6 +423,11 @@ function renderJudge(app){
     $('#cancelWait').onclick = () => { store.set('aionJudge',null); store.set('aionAuth',null); store.set('aionAuthAt',null); S.judgeId = null; render(); };
     return; }
   if (!j || !authed(j)) return renderPicker(app);
+  /* 위원 본인 서명: 로그인 직후 미등록이면 서명 화면을 먼저 보여 줌(나중에 하기 가능) */
+  const selfJudge = !!(window.SB && SB.mode==='judge' && !S.adminAs && SB.judgeSignStatus);
+  if (selfJudge && S.signHas === undefined && !S.signReq){
+    S.signReq = SB.judgeSignStatus().then(r => { S.signHas = !!(r && r.has); }).catch(() => { S.signHas = null; }).finally(() => { S.signReq = null; render(); }); }
+  if (selfJudge && (S.signRedo || (S.signHas === false && store.get('aionSignAsk') === '1'))) return renderJudgeSign(app, j);
   if (S.no && S.teams[S.no]) return renderSheet(app, j, S.teams[S.no]);
   const list = teams(), n = list.length;
   const d1 = list.filter(t=>s1ok(scoreOf(j.id,t.no))).length, d2 = list.filter(t=>s2ok(scoreOf(j.id,t.no))).length;
@@ -401,7 +436,7 @@ function renderJudge(app){
   app.innerHTML = `
     <div class="banner info">현재 단계: <b>${esc(stageLabel())}</b> · ${canStage(1)?'1단계 입력 가능':'1단계 마감'} · ${canStage(2)?'2단계(본선) 입력 가능':open2()?'2단계 마감':'2단계는 본선 당일 열립니다'}</div>
     <div class="row"><div class="grow"><h1>${esc(j.name)} 위원</h1><p class="lead" style="margin:0">${esc([(j.type||'')+' 심사위원', j.org].filter(Boolean).join(' · '))}</p></div>
-      ${S.adminAs===j.id?'<span class="chip warn">관리자 대리 보기</span>':''}<button class="btn ghost" id="logout" type="button">${S.adminAs===j.id?'위원 선택으로':'로그아웃'}</button></div>
+      ${S.adminAs===j.id?'<span class="chip warn">관리자 대리 보기</span>':''}${selfJudge && S.signHas !== undefined && S.signHas !== null ? (S.signHas ? '<button class="btn ghost" id="signBtn" type="button">서명 다시 등록</button>' : '<button class="btn" id="signBtn" type="button" style="border-color:var(--warn,#b45309);color:var(--warn,#b45309)">서명 등록 (미등록)</button>') : ''}<button class="btn ghost" id="logout" type="button">${S.adminAs===j.id?'위원 선택으로':'로그아웃'}</button></div>
     <div class="row" style="margin-top:16px"><span class="chip s1">1단계 서면</span><div class="progress"><i style="width:${n?d1/n*100:0}%"></i></div><span class="num"><b>${d1}</b> / ${n}팀</span></div>
     <div class="row" style="margin-top:8px"><span class="chip s2">2단계 본선</span><div class="progress p2"><i style="width:${n?d2/n*100:0}%"></i></div><span class="num"><b>${d2}</b> / ${n}팀</span></div>
     <div class="row" style="margin-top:14px"><label for="flt" class="muted small">보기</label><select id="flt" style="max-width:240px"><option value="all">전체 ${n}팀</option><option value="todo1">1단계 미입력 ${n-d1}팀</option><option value="todo2">2단계 미입력 ${n-d2}팀</option></select></div>
@@ -409,6 +444,7 @@ function renderJudge(app){
       return `<button type="button" class="panel team" data-no="${esc(t.no)}"><span class="no">${esc(t.no)}</span>
         <span class="t1">${esc(teamLabel(t))}</span><span class="t2">${esc(t.work||'')}</span>
         <span class="t3"><span class="chip todo">${esc(t.univ||'')}</span>${s1ok(s)?`<span class="chip s1 num">1단계 ${sum(s.s1)}</span>`:'<span class="chip todo">1단계 –</span>'}${s2ok(s)?(s.absent2?'<span class="chip bad">본선 불참</span>':`<span class="chip s2 num">2단계 ${s.s2}</span>`):'<span class="chip todo">2단계 –</span>'}${fullOk(s)?`<span class="chip ok num">합계 ${totalOf(s)}</span>`:''}</span></button>`; }).join('') || '<p class="muted">해당하는 팀이 없습니다.</p>'}</div>`;
+  if ($('#signBtn')) $('#signBtn').onclick = () => { S.signRedo = true; render(); };
   $('#flt').value = filter; $('#flt').onchange = e => { store.set('aionFilter', e.target.value); render(); };
   $('#logout').onclick = () => { if (window.SB && S.adminAs!==j.id){ SB.logout(); return; } if (S.adminAs!==j.id){ store.set('aionJudge',null); store.set('aionAuth',null); store.set('aionAuthAt',null); } S.judgeId=null; S.adminAs=null; render(); };
   app.querySelectorAll('.team').forEach(b => b.onclick = () => openSheet(b.dataset.no));

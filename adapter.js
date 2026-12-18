@@ -193,8 +193,11 @@
     const { data, error } = await client.rpc('judge_login', { p_name: name, p_phone: phone, p_device: dev });
     if (error) return { ok: false, error: '로그인하지 못했습니다. 잠시 뒤 다시 시도하세요.' };
     if (!data || data.ok === false || !data.token) return { ok: false, error: (data && data.error) || '로그인하지 못했습니다' };
-    LS.set('aionToken', data.token); return { ok: true };
+    LS.set('aionToken', data.token); LS.set('aionSignAsk', '1'); return { ok: true };
   };
+  /* 위원 본인 서명: 등록 여부 확인·등록 (이미지는 관리자만 읽음) */
+  SB.judgeSignStatus = async () => { if (SB.mode !== 'judge') return null; const r = await client.rpc('judge_sign_status', { p_token: SB.token }); if (r.error) throw r.error; return r.data || { has: false }; };
+  SB.judgeSetSign = async dataUrl => { const r = await client.rpc('judge_set_sign', { p_token: SB.token, p_data: dataUrl }); if (r.error) throw new Error((r.error.message || '').replace(/^.*?:\s*/, '') || '서명을 저장하지 못했습니다'); return r.data; };
   SB.adminLogin = async (email, password) => {
     const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: '이메일 또는 비밀번호가 맞지 않습니다' };
